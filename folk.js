@@ -1,7 +1,7 @@
 // Dresses the "Chibi Base" mannequin. Clothes are cut from the body itself and pushed out,
 // so they always fit. Every measurement is in the mannequin's rest pose (arms out, feet on y = 0).
-import * as BODY from './body.js?v=7';
-import { THREE, V, PI, HR, S, SS, CYL, CONE, TOR, BOX, RED, Paint, HAIRS, OLD_EXTRAS, shade, lock, band, soft, front, line, flap, mir, collar, buttons, tie, badge } from './kit.js?v=7';
+import * as BODY from './body.js?v=8';
+import { THREE, V, PI, HR, S, SS, CYL, CONE, TOR, BOX, RED, Paint, HAIRS, OLD_EXTRAS, shade, lock, band, soft, front, line, flap, mir, collar, buttons, tie, badge } from './kit.js?v=8';
 
 export const BONES = ['torso', 'head', 'a0', 'a1', 'b0', 'b1', 'h0', 'h1', 'l0', 'l1', 'k0', 'k1', 'f0', 'f1', 'cape'], B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const J = { neck: V(0, 1.06, -0.01), sh: V(0.21, 0.93, -0.01), el: V(0.4, 0.93, -0.01), wr: V(0.555, 0.93, -0.01), hip: V(0.116, 0.45, 0), kn: V(0.116, 0.25, -0.01), an: V(0.116, 0.07, -0.02), cape: V(0, 1.0, -0.16) }; // joints, character's left; 0 = right, 1 = left
