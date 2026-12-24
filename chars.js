@@ -1,8 +1,8 @@
 // Who people are (look codes, the office regulars) and how they move.
-import { LINK, FOOT } from './sim.js?v=5';
-import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=5';
-import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, mat, faceMat, makePerson, tailsOf } from './folk.js?v=5';
-import { CLIPS, DATA } from './moves.js?v=5';
+import { LINK, FOOT } from './sim.js?v=6';
+import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=6';
+import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=6';
+import { CLIPS, DATA } from './moves.js?v=6';
 export { THREE, Paint, toon, sph, LINK };
 
 // ---- a look is 'y' + one base-36 digit per part ----
@@ -60,6 +60,7 @@ const turnTo = (a, b, k) => a + ((((b - a + Math.PI) % (Math.PI * 2)) + Math.PI 
 const made = new Map(); // finished geometry by look; the regulars are kept, made-to-order people only while recent
 function body(ci) { let g = made.get(ci); if (g) { made.delete(ci); made.set(ci, g); } else { g = makePerson(look(ci)); g.n = 0; made.set(ci, g); let own = [...made].filter(([k]) => typeof k !== 'number'); for (const [k, q] of own.slice(0, Math.max(0, own.length - 10))) if (!q.n && k !== ci) { q.body.dispose(); made.delete(k); } } g.n++; return g; }
 export const MOODS = ['angry', 'ouch', 'ko', 'blink', 'happy', 'calm'];
+const LP = V(), OUT = V(), IQ = new THREE.Quaternion(), GU = V(), GP = V(), GX = V(), GZ = V(), GA = V(), GQ = new THREE.Quaternion();
 export class Chibi {
   constructor(ci) {
     this.ci = ci; const c = (this.cfg = look(ci)), G = () => new THREE.Object3D(); this.root = new THREE.Group(); const g = (this.geo = body(ci));
@@ -67,7 +68,7 @@ export class Chibi {
     const skin = (geo, m) => { const o = new THREE.SkinnedMesh(geo, m); o.bind(this.sk, new THREE.Matrix4()); o.frustumCulled = false; this.root.add(o); return o; }; skin(g.body, mat).castShadow = true; this.face = skin(g.face, faceMat(c, 'calm')); this.face.renderOrder = 1;
     this.hair = new THREE.Group(); this.hair.matrixAutoUpdate = false; this.root.add(this.hair); this.tails = tailsOf(c); for (const m of this.tails) this.hair.add(m);
     this.body = G(); this.head = G(); this.arm = [[G(), G()], [G(), G()]]; this.leg = [[G(), G()], [G(), G()]];
-    this.hp = [V(), V()]; this.fp = [V(), V()]; this.phase = Math.random() * 6; this.punchT = 1; this.arm1 = 0; this.pn = -1; this.lag = V(); this.fresh = true; this.blink = 2 + Math.random() * 3; this.breath = Math.random() * 6; this.happy = false; this.wave = false; this.last = V(); this.tw = 0; this.swing = 0; this.cq = new THREE.Quaternion(); this.was = {}; this.at = { up: 9, dive: 9, air: 0, stag: 9, toss: 9, joy: 0, wave: 0 }; this.cheer = 'v' + (1 + pick(4)); this.calm = true; this.v = new Float32Array(NV); this.old = new Float32Array(NV); this.mix = 1; this.key = ''; this.psi = 0; this.ph = 0; this.gw = 1; this.ft = FOOT; this.cw = 0; this.koT = 0; this.sq = 0; this.sqT = 0;
+    this.hp = [V(), V()]; this.fp = [V(), V()]; this.phase = Math.random() * 6; this.punchT = 1; this.arm1 = 0; this.pn = -1; this.lag = V(); this.fresh = true; this.blink = 2 + Math.random() * 3; this.breath = Math.random() * 6; this.happy = false; this.wave = false; this.last = V(); this.tw = 0; this.swing = 0; this.cq = new THREE.Quaternion(); this.was = {}; this.at = { up: 9, dive: 9, air: 0, stag: 9, toss: 9, joy: 0, wave: 0 }; this.cheer = 'v' + (1 + pick(4)); this.calm = true; this.v = new Float32Array(NV); this.old = new Float32Array(NV); this.mix = 1; this.key = ''; this.psi = 0; this.ph = 0; this.gw = 1; this.ft = FOOT; this.cw = 0; this.koT = 0; this.sq = 0; this.sqT = 0; this.hc = V(); this.iw = 0;
   }
   dispose() { this.sk.dispose(); for (const m of this.tails) m.geometry.dispose(); this.geo.n--; }
   picture(m) { return faceMat(this.cfg, m).map; }
@@ -114,14 +115,14 @@ export class Chibi {
     if (gw > 0.5 && ph < 0.5 && Y.y < ny) { const h = Math.hypot(Y.x, Y.z) || 1, q = Math.sqrt(1 - ny * ny) / h; P1.set(Y.x * q, ny, Y.z * q); TQ.premultiply(Q2.setFromUnitVectors(Y, P1)); }
     X.set(1, 0, 0).applyQuaternion(TQ); Y.set(0, 1, 0).applyQuaternion(TQ); Z.set(0, 0, 1).applyQuaternion(TQ); this.body.quaternion.copy(TQ); this.head.quaternion.copy(HQ);
     const pos = this.body.position.copy(P0).addScaledVector(Y, RISE).lerp(a, ph), D = this.drive('torso', T1.set(0, FOOT, 0), pos, TQ); this.sqT += dt; this.sq *= Math.exp(-dt * 7); const wob = this.sq * Math.cos(this.sqT * 30); this.drive('head', J.neck, T2.copy(J.neck).applyMatrix4(D), HQ, 1 + wob * 0.26, 1 - wob * 0.32, 1 + wob * 0.26); this.hair.matrix.copy(this.bones.head.matrix);
-    HC.copy(J.neck).applyMatrix4(D).addScaledVector(HU, 0.52); this.cw += ((f.carry ? 1 : 0) - this.cw) * ease(16); const dir = (o, k) => o.set(v[k], v[k + 1], v[k + 2]).normalize().applyQuaternion(RQ), ext = pt < 0.08 ? pt / 0.08 : Math.max(0, Math.min(1, 1 - (pt - 0.17) / 0.15));
+    HC.copy(J.neck).applyMatrix4(D).addScaledVector(HU, SOLID.hy - J.neck.y); this.hc.copy(HC); this.cw += ((f.carry ? 1 : 0) - this.cw) * ease(16); const dir = (o, k) => o.set(v[k], v[k + 1], v[k + 2]).normalize().applyQuaternion(RQ), ext = pt < 0.08 ? pt / 0.08 : Math.max(0, Math.min(1, 1 - (pt - 0.17) / 0.15));
     for (let i = 0; i < 2; i++) {
       const sd = i ? 1 : -1, o = i ? 0 : 15, A = SEG.a[i], F = SEG.b[i], hitArm = i === this.arm1 && !f.item && pt < 0.62 ? ext : 0; let big = 1.24 + hitArm * 0.55;
       // hand: along the recorded arm, a little longer when reaching up or striking so it shows past the big head
       A1.copy(A.u).applyMatrix4(D); dir(PO, o); dir(CT, o + 3); const long = 1.22 + 0.4 * Math.max(0, (PO.dot(HU) + CT.dot(HU)) / 2) + hitArm * 0.7; T1.copy(A1).addScaledVector(PO, A.len * long).addScaledVector(CT, F.len * long);
-      P1.subVectors(T1, HC); const al = P1.dot(HU), R = 0.6; if (Math.abs(al) < R) { P1.addScaledVector(HU, -al); const w = Math.sqrt(R * R - al * al), d = P1.length(); if (d < w) { if (d < 0.05) P1.copy(X).multiplyScalar(sd); T1.copy(HC).addScaledVector(HU, al).addScaledVector(P1.normalize(), w); } }
-      P1.subVectors(T1, pos); const by = P1.dot(Y); if (by < 0.3 && by > -0.35) { P1.addScaledVector(Y, -by); const d = P1.length(); if (d < 0.31) T1.copy(pos).addScaledVector(Y, by).addScaledVector(d < 0.03 ? P1.copy(X).multiplyScalar(sd) : P1.divideScalar(d), 0.31); }
+      if (!i) { this.iw += ((f.item && pt > 0.45 ? 1 : 0) - this.iw) * ease(14); if (this.iw > 0.01) T1.lerp(CT.copy(pos).addScaledVector(X, -0.47).addScaledVector(Y, 0.04).addScaledVector(Z, 0.2), this.iw); } // a held thing is kept at the side, clear of the head
       if (this.cw > 0.01) { T1.lerp(CT.copy(pos).addScaledVector(X, 0.56 * sd).addScaledVector(Y, 0.72).addScaledVector(Z, 0.1), this.cw); PO.lerp(P1.copy(X).multiplyScalar(sd), this.cw); }
+      const palm = this.geo.palm + (f.item && !i ? 0.05 : 0); for (let n = 0; n < 2; n++) { this.out(T1, palm, false, sd); this.out(T1, palm, true, sd); }
       if (gw > 0.5 && ph < 0.5) T1.y = Math.max(T1.y, floor + 0.08);
       this.hp[i].copy(T1); const r = Math.max(1, Math.min(1.85, this.hp[i].distanceTo(A1) / (A.len + F.len) * 1.002)), thin = 1 / Math.sqrt(r); this.limb(this.arm[i], A1, this.hp[i], A.len * r, F.len * r, PO);
       this.drive('a' + i, A.u, this.arm[i][0].position, Q.copy(this.arm[i][0].quaternion).multiply(A.q), r, thin, thin); Q.copy(this.arm[i][1].quaternion).multiply(F.q); this.drive('b' + i, F.u, this.arm[i][1].position, Q, r, thin, thin); this.drive('h' + i, JT.wr[i], this.hp[i], Q, big, big, big);
@@ -137,6 +138,24 @@ export class Chibi {
     this.swing += (Math.max(-0.05, Math.min(1.1, this.lag.z * 0.2)) - this.swing) * Math.min(1, dt * 9); this.bones.cape.matrix.copy(D).multiply(H.makeTranslation(0, J.cape.y, J.cape.z)).multiply(H.makeRotationX(this.swing + Math.sin(t * 2.2) * 0.03 + Math.sin(t * 13) * 0.06 * run)).multiply(H.makeTranslation(0, -J.cape.y, -J.cape.z));
     this.blink -= dt; if (this.blink < -0.12) this.blink = 1.5 + Math.random() * 4;
     this.mood(f.ko ? 'ko' : f.stagger || f.held ? 'ouch' : this.happy ? 'happy' : pt < 0.5 || f.dive || f.carry ? 'angry' : this.blink < 0 ? 'blink' : 'calm'); this.fresh = false;
+  }
+  // how deep a point is inside the head or the body (negative: outside); leaves the way out in OUT
+  depth(p, pad, head) {
+    const { cols, rows, y0, dy, tall } = SOLID, g = this.geo.solid; LP.subVectors(p, head ? this.hc : this.body.position).applyQuaternion(IQ.copy(head ? this.head.quaternion : this.body.quaternion).invert());
+    const h = Math.hypot(LP.x, LP.z), c = ((Math.atan2(LP.x, LP.z) / (Math.PI * 2) + 1) % 1) * cols, c0 = Math.floor(c) % cols, c1 = (c0 + 1) % cols, u = c - Math.floor(c), T = head ? g.head : g.torso; let e, k = 1;
+    if (head) e = Math.max(0, Math.min(tall - 1.001, (Math.atan2(LP.y, h) / Math.PI + 0.5) * (tall - 1))); else { e = (LP.y + FOOT - y0) / dy; k = Math.max(0, Math.min(1, 1 + e / 3, 1 + (rows - 1 - e) / 3)); e = Math.max(0, Math.min(rows - 1.001, e)); }
+    const j = Math.floor(e), w = e - j, at = q => T[q * cols + c0] * (1 - u) + T[q * cols + c1] * u, r = at(j) * (1 - w) + at(j + 1) * w; if (k <= 0) return -1;
+    if (head) OUT.copy(LP); else OUT.set(LP.x, 0, LP.z); const d = OUT.length(); if (d < 0.02) OUT.set(0, 0, 1); else OUT.divideScalar(d); OUT.applyQuaternion(IQ.invert()); return (r + pad) * (head ? 1 : k) - d;
+  }
+  out(p, pad, head, sd) { const d = this.depth(p, pad, head); if (d > 0) p.addScaledVector(OUT, d); }
+  // puts a held thing (0 keyboard, 1 binder, 2 coffee) in the right hand, leaning away from the head and body
+  grip(type, o, m, sw) {
+    const q = this.body.quaternion; o.quaternion.copy(q); m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); o.position.copy(this.hp[0]);
+    if (type === 2) { GU.set(-0.55, 0, 0.83).applyQuaternion(q); GP.copy(this.hp[0]).addScaledVector(GU, 0.44); GP.y += 0.04; for (let n = 0; n < 3; n++) { this.out(GP, 0.36, false); this.out(GP, 0.36, true); } o.position.copy(GP); GP.sub(this.hp[0]).applyQuaternion(IQ.copy(q).invert()); m.rotation.y = Math.atan2(GP.z, -GP.x); return; } // the handle points back at the hand
+    const len = type ? 1.03 : 1.36, wx = type ? 0.09 : 0.27, wz = type ? 0.4 : 0.1; o.quaternion.multiply(GQ.setFromEuler(E.set(0.25 + sw, 0, 0.3)));
+    for (let n = 0; n < 6; n++) { let far = 0.004, at = 0; GU.set(0, 1, 0).applyQuaternion(o.quaternion); GX.set(1, 0, 0).applyQuaternion(o.quaternion); GZ.set(0, 0, 1).applyQuaternion(o.quaternion);
+      for (let k = 1; k <= 6; k++) for (const head of [true, false]) { const s = (len * k) / 6; GP.copy(o.position).addScaledVector(GU, s); let d = this.depth(GP, 0, head); d += Math.abs(OUT.dot(GX)) * wx + Math.abs(OUT.dot(GZ)) * wz + 0.02; if (d / s > far) { far = d / s; at = 1; GA.copy(OUT); } }
+      if (!at) break; GP.crossVectors(GU, GA); if (GP.lengthSq() < 1e-4) GP.copy(GZ); o.quaternion.premultiply(GQ.setFromAxisAngle(GP.normalize(), Math.min(0.9, far))); }
   }
   limb([up, lo], from, to, l1, l2, pole) { // two-bone reach; pulls `to` in if it is too far
     A2.subVectors(to, from); let d = A2.length() || 1e-3; A2.divideScalar(d); const far = (l1 + l2) * 0.999; if (d > far) { d = far; to.copy(from).addScaledVector(A2, d); } d = Math.max(d, 0.06);

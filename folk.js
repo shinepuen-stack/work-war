@@ -1,7 +1,7 @@
 // Dresses the "Chibi Base" mannequin. Clothes are cut from the body itself and pushed out,
 // so they always fit. Every measurement is in the mannequin's rest pose (arms out, feet on y = 0).
-import * as BODY from './body.js?v=5';
-import { THREE, V, PI, HR, S, SS, CYL, CONE, TOR, BOX, RED, Paint, HAIRS, OLD_EXTRAS, shade, lock, band, soft, front, line, flap, mir, collar, buttons, tie, badge } from './kit.js?v=5';
+import * as BODY from './body.js?v=6';
+import { THREE, V, PI, HR, S, SS, CYL, CONE, TOR, BOX, RED, Paint, HAIRS, OLD_EXTRAS, shade, lock, band, soft, front, line, flap, mir, collar, buttons, tie, badge } from './kit.js?v=6';
 
 export const BONES = ['torso', 'head', 'a0', 'a1', 'b0', 'b1', 'h0', 'h1', 'l0', 'l1', 'k0', 'k1', 'f0', 'f1', 'cape'], B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const J = { neck: V(0, 1.06, -0.01), sh: V(0.21, 0.93, -0.01), el: V(0.4, 0.93, -0.01), wr: V(0.555, 0.93, -0.01), hip: V(0.116, 0.45, 0), kn: V(0.116, 0.25, -0.01), an: V(0.116, 0.07, -0.02), cape: V(0, 1.0, -0.16) }; // joints, character's left; 0 = right, 1 = left
@@ -278,6 +278,19 @@ export function faceMat(c, mood) {
 const faceGeo = (() => { const b = new Bag(), w = C(0xffffff), seen = new Map(); for (let t = 0; t < BODY.i.length; t += 3) { const q = [0, 1, 2].map(k => BODY.i[t + k]); if (!q.every(i => PT[i].z > 0.1 && NR[i].z > 0.12 && PT[i].y > 1.07 && PT[i].y < 1.88 && Math.abs(PT[i].x) < 0.44)) continue; b.ix.push(...q.map(i => { if (!seen.has(i)) seen.set(i, b.vert(PT[i].clone().addScaledVector(NR[i], 0.003), NR[i], w, 0, PT[i], only('head')(), [PT[i].x / FW + 0.5, 1 - (FY - PT[i].y) / FW])); return seen.get(i); })); } return b.geo(); })();
 
 // ---- a whole person ----
+// How far this person's outside reaches, clothes, belly, hair and hat included, so hands and held things can stay out of it.
+// torso: rows by height, columns by angle round the spine. head: rows by up/down angle, columns by angle, from the head's middle.
+export const SOLID = { cols: 20, rows: 14, y0: 0.4, dy: 0.05, tall: 11, hy: 1.58 };
+function solidOf(a) {
+  const { cols, rows, y0, dy, tall, hy } = SOLID, torso = new Float32Array(cols * rows), head = new Float32Array(cols * tall).fill(0.5), n = a.kd.length, wrap = q => ((q % cols) + cols) % cols;
+  for (let i = 0; i < n; i++) {
+    const x = a.position[i * 3], y = a.position[i * 3 + 1], z = a.position[i * 3 + 2]; let tw = 0, hw = 0; for (let k = 0; k < 4; k++) { const j = a.skinIndex[i * 4 + k], w = a.skinWeight[i * 4 + k]; if (j === B.torso || j === B.l0 || j === B.l1) tw += w; else if (j === B.head) hw += w; }
+    const col = (Math.atan2(x, z) / (PI * 2)) * cols, c0 = Math.floor(col);
+    if (tw > 0.85 && y > y0 - dy && y < 1.0) { const r = Math.hypot(x, z), j = Math.floor((y - y0) / dy); for (const m of [j, j + 1]) if (m >= 0 && m < rows) for (const c of [c0, c0 + 1]) { const o = m * cols + wrap(c); torso[o] = Math.max(torso[o], r); } }
+    else if (hw > 0.9) { const h = Math.hypot(x, z), r = Math.hypot(h, y - hy), e = (Math.atan2(y - hy, h) / PI + 0.5) * (tall - 1), j = Math.floor(e); for (const m of [j, Math.min(tall - 1, j + 1)]) for (const c of [c0, c0 + 1]) { const o = m * cols + wrap(c); head[o] = Math.max(head[o], r); } }
+  }
+  return { torso, head };
+}
 export function makePerson(c) {
   const fat = [0, 0.3, -0.16][c.build], b = new Bag(fat), boot = c.shoe === 2, reach = TOPS[c.top][2], glove = c.hand === 2;
   const top = b.at, P = TOPS[c.top][1](b, c.tc, chestPaint, c), off = [0.024, 0.024, 0.024, 0.032, 0.036, 0.034, 0.024, 0.03, 0.036, 0.04, 0.036][c.top]; for (const q of P) { under(q, c.bottom, c.top); b.paint(q, q.back ? DB : DS, DP); }
@@ -288,7 +301,7 @@ export function makePerson(c) {
   if (c.hand === 1) { b.shell(0xf6f1e4, [[1, 0, -0.44], [-1, 0, reach > 0.45 ? 0.575 : 0.64], [0, -1, 1.05]], reach > 0.45 ? 0.054 : 0.01, { kd: 5 }); }
   if (glove) for (const s of [-1, 1]) { const G = new Paint(); G.add(S, RED, 0.69 * s, 0.93, 0, 0.125, 0.108, 0.115); G.add(S, RED, 0.655 * s, 0.945, 0.1, 0.075, 0.05, 0.045, 0, -0.4 * s, 0); G.add(CYL(0.085, 0.085, 0.06, 20), WHITE, 0.565 * s, 0.93, -0.01, 1, 1, 1, 0, 0, PI / 2); b.paint(G, undefined, undefined, only('h' + (s > 0 ? 1 : 0))); }
   const H = new Paint(c.hair); HAIRS[c.h][1](H, c.hair); if (H.h.length) b.paint(H, HK, HC, only('head'), true); for (const q of [HATS[c.hat], FACEWEAR[c.wear]]) { const E = new Paint(); q[1](E, c.hair, c.hc); if (E.h.length) b.paint(E, q[2] ? HK.clone().multiply(q[2]) : HK, HC, only('head')); }
-  return { body: b.geo(), face: faceGeo };
+  return { body: b.geo(), face: faceGeo, solid: solidOf(b.a), palm: glove ? 0.165 : 0.115 };
 }
 export function tailsOf(c) { // hair that swings, hung on the head
   return (HAIRS[c.h][2] ? HAIRS[c.h][2](c.hair) : []).map(t => { const P = new Paint(c.hair); t.geo(P); const g = new THREE.BufferGeometry(), A = (k, a, s) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); A('position', P.p, 3); A('normal', P.n, 3); A('color', P.c, 3); A('rp', P.p, 3); A('kd', P.h.map(f => (f > 0.5 ? 2 : 0)), 1); g.setIndex(P.ix.concat(P.ix2)); const m = new THREE.Mesh(g, mat); m.castShadow = true; m.position.copy(t.at).multiply(HK).add(HC); m.scale.set(HK.x, HK.y * 0.86, HK.z); return m; });

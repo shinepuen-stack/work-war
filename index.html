@@ -26,7 +26,7 @@ h2,p{margin:0}h2{font-size:17px;font-weight:600}.lead{margin-top:4px}
 input{width:100%;min-height:46px;padding:8px 14px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;-webkit-user-select:text;user-select:text}
 #maker{display:flex;flex-direction:column;gap:12px}#ptabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#ptabs .seg{padding:6px 2px;font-weight:500}#c{touch-action:none}#mtitle{font-size:28px;line-height:1.15}#parts{display:grid;gap:14px}fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-weight:600}
 .sws{display:flex;flex-wrap:wrap;gap:6px}.sw{width:44px;border-radius:50%;border:2.5px solid #2b1a2e40}.sw[aria-pressed=true]{border:4px solid var(--ink);box-shadow:inset 0 0 0 3px var(--paper)}.opts{display:flex;flex-wrap:wrap;gap:6px}.opts .seg{padding:6px 14px}
-#mfoot{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:12px 22px 18px;background:var(--paper);border-top:2.5px solid var(--ink)}#mfoot .main{width:auto;min-height:52px}#mnote{color:#b3123f;font-size:15px}#mnote:empty{display:none}.f1{flex:1}
+#mzoom{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));top:14px;z-index:2}#mfoot{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:12px 22px 18px;background:var(--paper);border-top:2.5px solid var(--ink)}#mfoot .main{width:auto;min-height:52px}#mnote{color:#b3123f;font-size:15px}#mnote:empty{display:none}.f1{flex:1}
 .new i{display:grid;place-items:center;aspect-ratio:1;border:2.5px dashed var(--ink);border-radius:13px;font-style:normal;font-size:34px;line-height:1}.new:hover i{background:var(--sun)}
 .pick span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btn{padding:10px 18px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;font-weight:500}.btn:hover{background:#fff0c2}.btn:active,.pick:active{transform:translateY(2px)}
@@ -67,7 +67,7 @@ details{font-size:15px}summary{min-height:44px;display:flex;align-items:center;f
 #quit{position:fixed;inset:0;background:#2b1a2e99;display:grid;place-items:center;padding:16px;z-index:5}#quit>div{background:var(--paper);border:3px solid var(--ink);border-radius:22px;padding:22px;display:grid;gap:14px;max-width:340px}
 claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14px;--claude-height:46px}
 @media(max-aspect-ratio:1/1){#panel{left:10px;right:10px;bottom:10px;top:44%;width:auto;padding:16px}h1{font-size:38px}#host{flex-basis:100%!important}#code{flex:1}#cards{right:14px;top:66px;gap:6px}.card{width:calc((100% - 12px)/3);padding:4px;gap:5px}.card img{width:34px}.inf span{font-size:13px}#mid{top:26%}}
-@media(max-height:520px) and (min-aspect-ratio:1/1){#panel{top:8px;bottom:8px;left:calc(8px + env(safe-area-inset-left,0px));width:min(430px,50vw);padding:14px;gap:10px;border-radius:20px}h1{font-size:34px}.lead{display:none}.main{min-height:50px;font-size:20px}#mfoot{bottom:-14px;margin:0 -14px -14px;padding:8px 14px 10px}#mfoot .main{min-height:46px}#mtitle{font-size:22px}#maker{gap:9px}#roomcode{font-size:42px}
+@media(max-height:520px) and (min-aspect-ratio:1/1){#panel{top:8px;bottom:8px;left:calc(8px + env(safe-area-inset-left,0px));width:min(430px,50vw);padding:14px;gap:10px;border-radius:20px}h1{font-size:34px}.lead{display:none}.main{min-height:50px;font-size:20px}#mfoot{bottom:-14px;margin:0 -14px -14px;padding:8px 14px 10px}#mfoot .main{min-height:46px}#mtitle{display:none}#maker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-content:start;min-height:100%;grid-template-rows:auto auto 1fr auto}#maker>.row{flex-wrap:nowrap;gap:6px}#maker>.row .btn{padding:8px 10px}#maker input{min-height:44px;padding:6px 10px}#ptabs,#parts,#mfoot{grid-column:1/-1}#ptabs{position:sticky;top:-14px;z-index:1;margin:-4px 0;padding:4px 0;background:var(--paper)}#parts{gap:9px;align-content:start}#parts legend{margin-bottom:3px;font-size:15px}#maker #mfoot{padding:6px 14px 8px}#maker #mfoot .btn{min-height:44px;padding:4px 16px}#roomcode{font-size:42px}
 #cards{left:calc(10px + env(safe-area-inset-left,0px));top:8px;right:calc(150px + env(safe-area-inset-right,0px));gap:5px;flex-wrap:nowrap}.card{flex:0 1 122px;padding:3px 7px 3px 3px;gap:6px;border-radius:13px}.card img{width:32px;border-width:2px;border-radius:9px}.inf span{font-size:12px}.hp{height:6px}.st{margin-top:3px}.st b{width:8px;height:8px}
 #top{right:calc(10px + env(safe-area-inset-right,0px));top:8px;gap:6px}#top .btn{padding:4px 9px;font-size:13px}#mid{top:19%}#big{font-size:min(15vw,34vh)}#big.long{font-size:min(6vw,13vh)}#sub{font-size:16px;margin-top:4px}#over{bottom:5%;gap:8px}#champ{font-size:min(6.4vw,15vh)}#zone{top:60px}}
 @media(prefers-reduced-motion:reduce){#big.pop{animation:none}}
@@ -76,6 +76,7 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
 <body>
 <canvas id="c" aria-label="สนามต่อสู้ 3 มิติ"></canvas>
 <div id="load">กำลังตอกบัตรเข้างาน…</div>
+<button class="btn" id="mzoom" type="button" hidden>ซูมหน้า</button>
 <main id="panel" hidden>
   <div id="menuOnly">
     <div><h1>Work War</h1><p class="lead">งานเยอะใช่ไหม มาต่อย จับ ทุ่มเพื่อนร่วมงานให้ตกตึก คนสุดท้ายที่เหลือชนะ</p></div>
@@ -126,7 +127,7 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
 <div id="quit" hidden role="dialog" aria-label="ออกจากเกม"><div><h2>ออกจากเกมนี้เลยไหม</h2><p>คะแนนของแมตช์นี้จะหายไป</p><div class="row"><button class="btn sun f" id="stay" type="button">เล่นต่อ</button><button class="btn f" id="leave" type="button">ออก</button></div></div></div>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.hidden)l.textContent='เปิดเกมไม่สำเร็จ ลองรีเฟรชหน้านี้ หรือใช้เบราว์เซอร์รุ่นใหม่'},true)</script>
 <div id="ver"></div>
-<script>{const V='5';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
-<script type="module" src="main.js?v=5"></script>
+<script>{const V='6';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
+<script type="module" src="main.js?v=6"></script>
 </body>
 </html>

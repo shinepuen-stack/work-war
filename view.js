@@ -1,6 +1,6 @@
 // Draws a snapshot: arenas, sea, sky, items, sparks, camera.
-import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js?v=5';
-import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=5';
+import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js?v=6';
+import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=6';
 
 export const COLORS = ['#ff4d6d', '#2f8bff', '#ffc21a', '#22b573', '#a259ff', '#ff8a1f'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = sph(1, 18, 14);
@@ -184,7 +184,7 @@ export class View {
     // items
     while (this.items.length > s.i.length) this.world.remove(this.items.pop().g);
     s.i.forEach((d, i) => { let it = this.items[i]; if (!it || it.type !== d[0]) { if (it) this.world.remove(it.g); it = this.items[i] = this.itemMesh(d[0]); it.first = true; }
-      const h = d[5] >= 0 ? this.men[d[5]] : null; if (h && h.alive) { const pt = h.punchT, sw = pt < 0.3 ? Math.sin(Math.min(1, pt / 0.24) * Math.PI) * 1.9 - (pt < 0.07 ? 0.8 : 0) : 0; it.g.position.copy(h.hp[0]); it.g.quaternion.copy(h.body.quaternion); if (d[0] === 2) it.m.position.y = 0.2; it.m.rotation.set(d[0] === 2 ? 0 : 0.25 + sw, 0, 0); it.first = true; }
+      const h = d[5] >= 0 ? this.men[d[5]] : null; if (h && h.alive) { const pt = h.punchT, sw = pt < 0.3 ? Math.sin(Math.min(1, pt / 0.24) * Math.PI) * 1.9 - (pt < 0.07 ? 0.8 : 0) : 0; h.grip(d[0], it.g, it.m, sw); it.first = true; }
       else { T1.set(d[1] / 1000, d[2] / 1000 - (d[0] === 2 ? 0 : 0.05), d[3] / 1000); it.g.position.lerp(T1, it.first ? 1 : k); it.first = false; it.g.rotation.set(0, d[4] / 100 + t * 1.2, 0); it.m.position.y = 0; it.m.rotation.set(0, 0, d[0] === 2 ? 0 : 0.5); }
       const fuse = d[6]; it.g.scale.setScalar(fuse >= 0 ? 1.05 + Math.sin(t * (fuse < 1200 ? 34 : 16)) * 0.13 : 1.05); if (fuse >= 0 && Math.random() < dt * 40) this.burst(it.g.position.x, it.g.position.y + 0.7, it.g.position.z, 1, ['#ffffff', '#e9edf5'], 1, 0.1, 3); });
     // sparks
@@ -195,11 +195,11 @@ export class View {
     this.sheetAt.forEach(([x, z, r, tl, q], i) => { E.set(tl + Math.sin(t + r) * 0.1, r, tl); M.compose(T1.set(x, -4.35 + Math.sin(x * 0.35 + t * 1.2) * 0.32 + Math.sin(z * 0.42 + t * 0.9 + x * 0.12) * 0.3, z), QQ.setFromEuler(E), T2.set(q * 1.1, 0.04, q * 1.5)); this.sheets.setMatrixAt(i, M); }); this.sheets.instanceMatrix.needsUpdate = true; this.sky.material.uniforms.t.value = t;
     // camera
     const c = this.cam, asp = c.aspect; let D, at, el = 0.54, ease = 1 - Math.exp(-dt * 2.6);
-    if (opt.menu) { el = 0.2; D = opt.maker ? (asp < 1 ? 6.4 : 4.4) * (opt.close ? 0.62 : 1) : asp < 1 ? 9 : 7.4; at = T2.set(0, opt.maker ? (opt.close ? 1.5 : 1.12) : 1.05, 4.4); } else if (opt.happy !== undefined && this.men[opt.happy]?.alive) { const m = this.men[opt.happy]; el = 0.3; D = asp < 1 ? 8 : 6; at = T2.set(m.a.x, 1.05, m.a.z); }
+    if (opt.menu) { el = 0.2; D = opt.maker ? (opt.close ? 1.62 : 2.85) / (2 * Math.tan(c.fov * Math.PI / 360) * (asp < 1 ? 0.41 : 0.95)) : asp < 1 ? 9 : 7.4; at = T2.set(0, opt.maker ? (opt.close ? 1.62 : 1.22) : 1.05, 4.4); /* the maker shows shoes to hat */ } else if (opt.happy !== undefined && this.men[opt.happy]?.alive) { const m = this.men[opt.happy]; el = 0.3; D = asp < 1 ? 8 : 6; at = T2.set(m.a.x, 1.05, m.a.z); }
     else { if (!any) { box[0] = box[2] = -4; box[1] = box[3] = 4; } const w = box[1] - box[0] + 5, h = box[3] - box[2] + 4.4; D = Math.max(w / Math.min(asp, 1.9) * 1.45, h * 1.25, asp < 1 ? 17 : 11.5); D = Math.min(D, asp < 1 ? 36 : 25); at = T2.set((box[0] + box[1]) / 2 * 0.85, 0.3, (box[2] + box[3]) / 2 * 0.85); }
     if (this.snap) { ease = 1; this.snap = false; } this.camAt.lerp(at, ease); this.camD += (D - this.camD) * ease; this.camEl = (this.camEl ?? el) + (el - (this.camEl ?? el)) * ease; this.shake *= Math.exp(-real * 7); this.kick *= Math.exp(-real * 5); const sh = this.calm ? 0 : this.shake, kq = this.calm ? 0 : this.kick, cd = this.camD * (1 - 0.17 * kq); T1.copy(this.camAt).lerp(this.kickAt, 0.3 * kq);
     c.position.set(T1.x + (Math.random() - 0.5) * sh, T1.y + Math.sin(this.camEl) * cd + (Math.random() - 0.5) * sh, T1.z + Math.cos(this.camEl) * cd); c.lookAt(T1); c.rotateZ((Math.random() - 0.5) * sh * 0.05);
-    const W = innerWidth, H = innerHeight, tx = opt.menu ? (asp < 1 ? [0, 0.27] : [-0.21, 0]) : [0, 0]; for (const i of [0, 1]) this.shift[i] += (tx[i] - this.shift[i]) * Math.min(1, dt * 5); c.setViewOffset(W, H, this.shift[0] * W, this.shift[1] * H, W, H);
+    const W = innerWidth, H = innerHeight, tx = opt.menu ? (asp < 1 ? [0, opt.maker ? 0.285 : 0.27] : [opt.maker ? -0.25 : -0.21, 0]) : [0, 0]; for (const i of [0, 1]) this.shift[i] += (tx[i] - this.shift[i]) * Math.min(1, dt * 5); c.setViewOffset(W, H, this.shift[0] * W, this.shift[1] * H, W, H);
     this.r.render(this.scene, c);
   }
   point(x, y, z, out) { T1.set(x, y, z); this.world.localToWorld(T1); T1.project(this.cam); out[0] = (T1.x * 0.5 + 0.5) * innerWidth; out[1] = (-T1.y * 0.5 + 0.5) * innerHeight; return T1.z < 1; }

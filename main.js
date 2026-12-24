@@ -1,9 +1,9 @@
 // Menu, input, match flow and online play.
-import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=5';
-import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=5';
-import { View, COLORS } from './view.js?v=5';
-import { joinRoom, onClaude } from './net.js?v=5';
-import { sfx, wake, setSound } from './audio.js?v=5';
+import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=6';
+import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=6';
+import { View, COLORS } from './view.js?v=6';
+import { joinRoom, onClaude } from './net.js?v=6';
+import { sfx, wake, setSound } from './audio.js?v=6';
 
 const $ = id => document.getElementById(id), GOAL = 3, MAX = 6;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -28,7 +28,7 @@ let bots = int(save.bots, 0, 5, 3), mapPick = int(save.map, -1, 2, -1), sound = 
 const MAXMY = 12, tidy = (n, max = 12) => (typeof n === 'string' ? n.replace(/[\p{C}]/gu, '').trim().slice(0, max) : '');
 const customs = (Array.isArray(save.my) ? save.my : []).map(m => ({ n: m?.n, c: upgrade(m?.c) })).filter((m, i, all) => typeof m.c === 'string' && validLook(m.c) === m.c && all.findIndex(q => q.c === m.c) === i).slice(0, MAXMY).map(m => ({ n: tidy(m.n) || 'พนักงานใหม่', c: m.c }));
 const nameOf = a => customs.find(m => m.c === a)?.n || look(a).name;
-let making = null, tab = 0, spin = 0.32; // making = {i: index in customs or -1, v: part numbers}
+let making = null, tab = 0, spin = 0.32, zoom = false; // making = {i: index in customs or -1, v: part numbers}
 // everyone plays as someone they made; the regulars are only bots
 const mine0 = customs.find(m => m.c === upgrade(save.a)) || customs[0], locals = [{ src: 'kb1', a: mine0 ? mine0.c : encode(randomLook()) }];
 $('name').value = typeof save.n === 'string' ? save.n.slice(0, 12) : '';
@@ -147,7 +147,9 @@ TABS.forEach((n, k) => { const b = el('button', 'seg', n); b.type = 'button'; b.
   let from = null; const c = $('c'); c.addEventListener('pointerdown', e => { if (making) { from = e.clientX; try { c.setPointerCapture(e.pointerId); } catch {} } }); c.addEventListener('pointermove', e => { if (from !== null) { spin += (e.clientX - from) * 0.012; from = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, () => { from = null; });
 }
 function drawMaker() { document.querySelectorAll('#parts fieldset').forEach((f, k) => { f.hidden = PARTS[k].t !== tab; [...f.lastChild.children].forEach((b, n) => b.setAttribute('aria-pressed', making.v[k] === n)); }); [...$('ptabs').children].forEach((b, k) => b.setAttribute('aria-pressed', k === tab)); }
-function openMaker(i, v) { if (v === undefined) { wake(); sfx('click'); } tab = 0; spin = 0.32; making = { i, v: i < 0 ? v ?? randomLook() : decode(customs[i].c) }; $('myname').value = i < 0 ? '' : customs[i].n; $('mtitle').textContent = i >= 0 ? 'แก้ตัวละคร' : !customs.length ? 'สร้างตัวคุณเองก่อน' : sel ? `สร้างตัวของ P${sel + 1}` : 'สร้างตัวละคร'; show('mback', customs.length > 0); $('mnote').textContent = ''; show('mdel', i >= 0); drawMaker(); ui(); $('panel').scrollTop = 0; }
+function setZoom(z) { zoom = z; $('mzoom').textContent = z ? 'ดูทั้งตัว' : 'ซูมหน้า'; $('mzoom').setAttribute('aria-pressed', z); }
+$('mzoom').onclick = () => { sfx('click'); setZoom(!zoom); };
+function openMaker(i, v) { if (v === undefined) { wake(); sfx('click'); } tab = 0; spin = 0.32; setZoom(false); making = { i, v: i < 0 ? v ?? randomLook() : decode(customs[i].c) }; $('myname').value = i < 0 ? '' : customs[i].n; $('mtitle').textContent = i >= 0 ? 'แก้ตัวละคร' : !customs.length ? 'สร้างตัวคุณเองก่อน' : sel ? `สร้างตัวของ P${sel + 1}` : 'สร้างตัวละคร'; show('mback', customs.length > 0); $('mnote').textContent = ''; show('mdel', i >= 0); drawMaker(); ui(); $('panel').scrollTop = 0; }
 $('edit').onclick = () => openMaker(customs.findIndex(m => m.c === locals[sel].a)); $('mrand').onclick = () => { sfx('click'); making.v = randomLook(); drawMaker(); }; $('mback').onclick = () => { making = null; ui(); };
 $('msave').onclick = () => {
   const c = encode(making.v), m = { n: tidy($('myname').value) || 'พนักงานใหม่', c }, i = making.i; if (customs.some((q, k) => q.c === c && k !== i)) { $('mnote').textContent = 'มีตัวละครหน้าตาแบบนี้อยู่แล้ว ลองเปลี่ยนสักอย่าง'; return; }
@@ -157,7 +159,7 @@ $('mdel').onclick = () => { const was = customs[making.i].c; customs.splice(maki
 drawCast();
 [['สุ่มฉาก', -1], ...MAPS.map((m, i) => [m.name, i])].forEach(([n, v]) => { const b = el('button', 'seg', n); b.type = 'button'; b.dataset.v = v; b.onclick = () => { sfx('click'); mapPick = v; ui(); }; $('maps').append(b); });
 function ui() {
-  const lob = mode === 'online' && G?.ph === 'lobby', menu = mode === 'menu'; if (!menu && !lob) making = null; const mk = !!making; show('maker', mk); show('castBox', !mk); show('panel', menu || lob); show('menuOnly', menu && !mk); show('menuTail', menu && !mk); show('lobbyOnly', lob && !mk); show('setup', !mk && (menu || (lob && isHost))); show('hud', !menu && !lob); show('pads', !menu && !lob && (coarse || touchSeen)); document.body.classList.toggle('ingame', !menu && !lob);
+  const lob = mode === 'online' && G?.ph === 'lobby', menu = mode === 'menu'; if (!menu && !lob) making = null; const mk = !!making; show('maker', mk); show('mzoom', mk); show('castBox', !mk); show('panel', menu || lob); show('menuOnly', menu && !mk); show('menuTail', menu && !mk); show('lobbyOnly', lob && !mk); show('setup', !mk && (menu || (lob && isHost))); show('hud', !menu && !lob); show('pads', !menu && !lob && (coarse || touchSeen)); document.body.classList.toggle('ingame', !menu && !lob);
   [...$('cast').children].forEach(b => { if (b.dataset.a) b.setAttribute('aria-pressed', String(locals[sel].a) === b.dataset.a); }); [...$('maps').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === mapPick)); $('who').textContent = nameOf(locals[sel].a); show('edit', customs.some(m => m.c === locals[sel].a));
   const tabs = $('tabs'); tabs.replaceChildren(); if (menu) { if (locals.length > 1) locals.forEach((l, i) => { const b = el('button', 'tab', `P${i + 1} ${srcName[l.src] || 'จอย'}`); b.type = 'button'; b.style.setProperty('--c', COLORS[i]); b.setAttribute('aria-pressed', i === sel); b.onclick = () => { sel = i; ui(); }; tabs.append(b); if (i) { const x = el('button', 'tab x', 'เอาออก'); x.type = 'button'; x.setAttribute('aria-label', `เอา P${i + 1} ออก`); x.onclick = () => { locals.splice(i, 1); sel = 0; ui(); }; if (i === sel) tabs.append(x); } }); show('add2', !coarse && !locals.some(l => l.src === 'kb2')); }
   const lim = MAX - (menu ? locals.length : Math.max(1, G?.ro.filter(r => !r.b).length || 1)); bots = Math.min(bots, lim); if (menu && locals.length === 1) bots = Math.max(1, bots); $('bots').textContent = bots; keep(); $('snd').textContent = (innerHeight < 521 ? '' : 'เสียง: ') + (sound ? 'เปิด' : 'ปิด') + (innerHeight < 521 ? 'เสียงอยู่' : ''); hudKey = '';
@@ -203,7 +205,7 @@ function frame(now) {
   if (mode === 'menu' || !G || G.ph === 'lobby' || !G.s) {
     if (mode === 'online' && G) lobbyUi(); let list = mode === 'online' && G?.ro.length ? G.ro.map(r => r.a) : locals.map(l => l.a); if (mode === 'online') { const i = G.ro.findIndex(r => r.id === net?.me()); if (i > 0) list.unshift(list.splice(i, 1)[0]); }
     else for (let i = 0; list.length < 5; i++) { const a = customs[i]?.c ?? i % CAST.length; if (!list.includes(a)) list.push(a); }
-    if (making) list = [encode(making.v)]; curRound = -1; view.cast(list); view.frame(dt, menuSnap(list.length, making ? spin : undefined), 60, { menu: true, maker: !!making, close: tab < 2 || tab === 3, wave: !making, noRing: true, happy: undefined }); return;
+    if (making) list = [encode(making.v)]; curRound = -1; view.cast(list); view.frame(dt, menuSnap(list.length, making ? spin : undefined), 60, { menu: true, maker: !!making, close: zoom, wave: !making, noRing: true, happy: undefined }); return;
   }
   if (curRound !== G.rd) { curRound = G.rd; view.lastEv = 0; view.key = ''; view.snap = true; lastPre = 0; lastPh = ''; }
   view.hum = G.ro.flatMap((r, i) => (r.b ? [] : [i])); view.cast(G.ro.map(r => r.a)); view.frame(dt, G.s, net && !isHost ? 17 : 60, G.ph === 'over' || (G.ph === 'end' && G.w >= 0 && G.s.pre > 0) ? { happy: G.w } : {}); hud();
