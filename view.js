@@ -1,5 +1,5 @@
 // Draws a snapshot: arenas, sea, sky, items, sparks, camera.
-import { THREE, Chibi, look, Paint, toon, sph, LINK } from './chars.js';
+import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js';
 import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js';
 
 export const COLORS = ['#ff4d6d', '#2f8bff', '#ffc21a', '#22b573', '#a259ff', '#ff8a1f'];
@@ -35,7 +35,8 @@ function popTexture(k) { // 0: comic burst, 1: shock ring
 export class View {
   constructor(canvas, low) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.low = low; this.r.shadowMap.enabled = true; this.r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.low = low; this.r.shadowMap.enabled = true; this.r.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; this.r.shadowMap.autoUpdate = !low; this.warm = []; this.onLost = () => {};
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; this.q = 0.55; this.onLost(true); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.resize(); this.onLost(false); });
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, 0.1, 400); this.camAt = V(0, 0.5, 0); this.camD = 18; this.shake = 0;
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.25); this.sun = new THREE.DirectionalLight(0xffffff, 2.3); this.sun.position.set(7, 16, 8); this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(low ? 1024 : 2048, low ? 1024 : 2048); Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 }); this.sun.shadow.normalBias = 0.03;
@@ -51,12 +52,12 @@ export class View {
     this.sheets = new THREE.InstancedMesh(BOX, toon(0xffffff), 520); this.sheets.frustumCulled = false; const R = rnd(5); this.sheetAt = [];
     for (let i = 0; i < 520; i++) { const a = R() * 6.283, d = 3 + Math.sqrt(R()) * 46, s = 1 + R() * 0.9; this.sheetAt.push([Math.cos(a) * d, Math.sin(a) * d, R() * 6.28, R() * 0.5 - 0.25, s]); this.sheets.setColorAt(i, new THREE.Color([0xffffff, 0xf3f6ff, 0xfff3a6, 0xffffff, 0xffd3df, 0xd6ecff][i % 6])); } this.scene.add(this.sheets);
     this.world = new THREE.Group(); this.scene.add(this.world); this.arena = new THREE.Group(); this.world.add(this.arena); this.far = new THREE.Group(); this.scene.add(this.far);
-    this.sparks = []; const im = (this.spark = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial(), 260)); im.frustumCulled = false; im.count = 0; this.world.add(im);
+    this.sparks = []; const im = (this.spark = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial(), 260)); im.frustumCulled = false; im.count = 0; this.world.add(im); for (let i = 0; i < 260; i++) im.setColorAt(i, new THREE.Color(0xffffff)); this.sparks.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, l: 1, k: 4, s: 0.001, c: new THREE.Color(0xffffff) }); /* one unseen spark, so its shader is ready before the first hit */
     this.men = []; this.key = ''; this.items = []; this.lastEv = -1; this.map = -1; this.onEvent = () => {}; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.stop = this.slowmo = this.kick = 0; this.kickAt = V(); this.hum = []; this.pops = [0, 1].flatMap(k => { const tx = popTexture(k); return Array.from({ length: 6 }, () => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); o.visible = false; o.renderOrder = 5; o.k = k; o.l = 0; this.world.add(o); return o; }); });
+    this.stop = this.slowmo = this.kick = 0; this.kickAt = V(); this.hum = []; this.pops = [0, 1].flatMap(k => { const tx = popTexture(k); return Array.from({ length: 6 }, () => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); o.scale.setScalar(0.001); o.size = 0.001; o.life = 1; o.renderOrder = 5; o.k = k; o.l = 0.05; /* drawn once, unseen, so the first hit has nothing left to prepare */ this.world.add(o); return o; }); });
     this.shift = [0, 0]; this.resize(); addEventListener('resize', () => this.resize());
   }
-  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, this.low ? 1.4 : 2) * (this.q ?? 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, this.low ? 1.3 : 2) * (this.q ?? 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
 
   thumb(a) { // small portrait of any look, made once
     const T = (this.tc ??= new Map()); if (T.has(a)) return T.get(a); const N = 192;
@@ -154,23 +155,26 @@ export class View {
       if (old[i] && old[i].ci === ci) { const m = old[i]; old[i] = null; m.new = true; m.pn = -1; return m; }
       const m = new Chibi(ci); this.world.add(m.root); m.ring = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: COLORS[i % 6], transparent: true, opacity: 0.9, depthWrite: false })); this.world.add(m.ring);
       m.a = V(); m.b = V(); m.y = 0; m.new = true; m.alive = true; m.fl = 0; return m; });
+    this.warm = this.men.flatMap(m => MOODS.map(k => [m, k]));
     for (const m of old) if (m) { this.world.remove(m.root, m.ring); m.dispose(); m.ring.material.dispose(); }
   }
   // crisp: how tightly to track (host 60, guest ~16)
   frame(dt, s, crisp, opt = {}) {
     // slow machine: step the resolution down, at most three times
-    this.slow = (this.slow ?? 0.016) * 0.98 + dt * 0.02; this.nf = (this.nf || 0) + 1; if (this.nf > 150 && this.slow > 0.024 && (this.q ?? 1) > 0.55) { this.q = (this.q ?? 1) * 0.82; this.nf = 0; this.slow = 0.016; this.resize(); }
+    if (this.lost) return; this.slow = (this.slow ?? 0.016) * 0.95 + dt * 0.05; this.nf = (this.nf || 0) + dt; if (this.nf > 1.6 && this.slow > 0.024 && (this.q ?? 1) > 0.5) { this.q = (this.q ?? 1) * 0.8; this.nf = 0; this.slow = 0.016; this.resize(); }
+    if (this.low) { this.odd = !this.odd; this.r.shadowMap.needsUpdate = this.odd; } // phones redraw shadows every other frame
+    if (!opt.menu && this.warm.length) { const [m, k] = this.warm.shift(); if (this.men.includes(m)) this.r.initTexture(m.picture(k)); } // get every expression ready during the countdown
     const real = dt; if (this.stop > 0) { this.stop -= real; dt *= 0.03; } else if (this.slowmo > 0) { this.slowmo -= real; dt *= 0.35; } if (opt.menu) this.stop = this.slowmo = this.kick = 0;
     this.time += dt; const t = this.time, k = 1 - Math.exp(-dt * crisp); this.setMap(s.m);
     const tl = tiltAt(s.m, s.t / 1000); this.tilt = this.tilt || [0, 0]; for (const i of [0, 1]) this.tilt[i] += (tl[i] - this.tilt[i]) * Math.min(1, dt * 8);
     this.world.rotation.set(this.tilt[1], 0, -this.tilt[0]); this.world.position.y = s.m === 1 ? Math.sin(t * 1.1) * 0.08 : 0;
     this.tiles.forEach((T, i) => { const st = +s.tl[i] || 0; if (st === 0 && T.s) { T.g.position.set(0, 0, 0); T.g.rotation.set(0, 0, 0); T.v = 0; T.g.visible = true; } if (st !== T.s) { T.s = st; T.tops.forEach(o => { const base = (o.userData.c ??= o.material); o.material = st === 1 ? toon(0xff6b5e) : base; }); T.w = 0; }
       if (st === 1) { T.w += dt; T.g.position.set(Math.sin(t * 47 + i) * 0.03, Math.sin(t * 39) * 0.02, Math.cos(t * 43) * 0.03); } if (st === 2 && T.g.visible) { T.v += 16 * dt; T.g.position.y -= T.v * dt; if (T.g.position.y < -14) T.g.visible = false; } });
-    for (const e of s.e || []) { if (e[0] > this.lastEv) { if (this.lastEv >= 0 || opt.fx) this.event(e); this.lastEv = e[0]; } }
+    for (const e of s.e || []) { if (e[0] > this.lastEv) { const go = this.lastEv >= 0 || opt.fx; this.lastEv = e[0]; if (go) try { this.event(e); } catch (x) { console.error(x); } /* a broken effect must never stop the game */ } }
     // people
     const box = [1e9, -1e9, 1e9, -1e9]; let any = 0;
     s.p.forEach((p, i) => { const m = this.men[i]; if (!m) return; const fl = p[7], alive = !!(fl & F.alive), ax = p[0] / 1000, ay = p[1] / 1000, az = p[2] / 1000;
-      m.root.visible = alive; m.ring.visible = alive && !(fl & F.held) && ay > -0.3 && !opt.noRing; m.alive = alive; m.fl = fl; if (!alive) { m.new = true; return; }
+      m.root.visible = alive; m.ring.visible = alive && !(fl & F.held) && ay > -0.3 && (!opt.noRing || this.time < 0.3); m.ring.scale.setScalar(opt.noRing ? 0.001 : 1); m.alive = alive; m.fl = fl; if (!alive) { m.new = true; return; }
       const kk = m.new || Math.hypot(ax - m.a.x, az - m.a.z) > 5 ? 1 : k; if (kk === 1) m.fresh = true; m.a.lerp(T1.set(ax, ay, az), kk); m.b.lerp(T1.set(p[3] / 1000, p[4] / 1000, p[5] / 1000), kk);
       const yw = opt.happy === i ? 0 : p[6] / 100, dy = ((yw - m.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.y += dy * (m.new ? 1 : opt.happy === i ? Math.min(1, dt * 7) : k); if (m.new) m.last.copy(m.a); m.new = false; m.happy = opt.happy === i || opt.happy === 'all'; m.wave = !!opt.wave && i === 0; m.calm = !!opt.menu;
       m.pose(m.a, m.b, m.y, { ko: fl & F.ko, ground: fl & F.ground, carry: fl & F.carry, held: fl & F.held, dive: fl & F.dive, item: fl & F.item, stagger: fl & F.stagger }, p[9], dt, t);

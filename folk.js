@@ -6,6 +6,7 @@ import { THREE, V, PI, HR, S, SS, CYL, CONE, TOR, BOX, RED, Paint, HAIRS, OLD_EX
 export const BONES = ['torso', 'head', 'a0', 'a1', 'b0', 'b1', 'h0', 'h1', 'l0', 'l1', 'k0', 'k1', 'f0', 'f1', 'cape'], B = Object.fromEntries(BONES.map((n, i) => [n, i]));
 export const J = { neck: V(0, 1.06, -0.01), sh: V(0.21, 0.93, -0.01), el: V(0.4, 0.93, -0.01), wr: V(0.555, 0.93, -0.01), hip: V(0.116, 0.45, 0), kn: V(0.116, 0.25, -0.01), an: V(0.116, 0.07, -0.02), cape: V(0, 1.0, -0.16) }; // joints, character's left; 0 = right, 1 = left
 export const HC = V(0, 1.6, 0), HK = V(0.885, 1.03, 0.94); // hair space -> this head
+export const LOW = matchMedia('(pointer: coarse)').matches; // phones: smaller face pictures, simpler cloth
 const C = c => new THREE.Color(c), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, N = BODY.p.length / 3;
 const PT = Array.from({ length: N }, (_, i) => V(BODY.p[i * 3], BODY.p[i * 3 + 1], BODY.p[i * 3 + 2])), NR = Array.from({ length: N }, (_, i) => V(BODY.n[i * 3], BODY.n[i * 3 + 1], BODY.n[i * 3 + 2]));
 
@@ -31,14 +32,17 @@ vec3 weave(vec3 c, float K, vec3 q, float e) {
   else if (K > 8.5 && K < 9.5) { float u = fract(arm ? q.y / .032 : atan(q.x, q.z) * 7.64), w = fwidth(arm ? q.y / .032 : ax / .036); c = mix(vec3(1., .98, .96), mix(c, vec3(1.), .12), smoothstep(.5 - w, .5 + w, abs(u - .5) * 2.)); lum = .9; lt = c * vec3(.6, .53, .7); dk = lt; }
   else if (K > 9.5) { if (q.z > .02 && q.y < .5) c = mix(c, lt, .75 * ln(ax - .118, .0017)); }
   else if (K > 7.5) { float w = fwidth(e); vec3 b = vec3(.75, .06, .08); c = mix(c, b, smoothstep(.012 - w, .012, e) * (1. - smoothstep(.022, .022 + w, e))); c = mix(c, vec3(.05, .12, .45), smoothstep(.032 - w, .032, e) * (1. - smoothstep(.042, .042 + w, e))); }
-  if (!done) { // seams, hems and creases
+  if (!done) { // seams, hems and creases${LOW ? '\n#define LOW' : ''}
   if (K > 1.5 && K < 2.5) { vec3 gold = lum > .5 ? vec3(.6, .42, .2) : vec3(1., .66, .25); float da = step(.35, fract((q.x + q.y + q.z) * 48.)); c = mix(c, gold, .85 * da * max(ln(e - .013, .0016), ln(e - .021, .0016))); if (q.y < .43 && ax > .14) c = mix(c, gold, .8 * da * ln(q.z + .012, .0015)); }
   else { c = mix(c, lt, .5 * ln(e - .017, .0014)); if (q.y < .43 && ax > .14) c = mix(c, lt, .5 * ln(q.z + .012, .0014)); }
   if (q.y > .79) c = mix(c, lt, .5 * ln(ax - .205 - .02 * sin((q.y - .79) * 9.), .0014));
+#ifndef LOW
   float k = 0.; if (arm) { float s = sign(q.z + .01); k = max(k, fold(vec2(ax, q.y * s), vec2(.375, .985 * s), vec2(.4, .925 * s), .0045)); k = max(k, fold(vec2(ax, q.y * s), vec2(.425, .88 * s), vec2(.4, .94 * s), .004)); k = max(k, fold(vec2(ax, q.y * s), vec2(.49, .98 * s), vec2(.475, .93 * s), .0035)); }
   k = max(k, fold(a, vec2(.225, .8), vec2(.145, .765), .0045)); k = max(k, fold(a, vec2(.225, .815), vec2(.165, .85), .0035)); k = max(k, fold(a, vec2(.262, .63), vec2(.18, .605), .0045)); k = max(k, fold(a, vec2(.265, .56), vec2(.2, .575), .0035));
   k = max(k, fold(a, vec2(.015, .4), vec2(.085, .375), .004)); k = max(k, fold(a, vec2(.03, .355), vec2(.085, .345), .003)); k = max(k, fold(a, vec2(.045, .265), vec2(.105, .25), .0042)); k = max(k, fold(a, vec2(.21, .245), vec2(.15, .232), .004)); k = max(k, fold(a, vec2(.05, .15), vec2(.1, .14), .0035));
-  c = mix(c, dk, .62 * k); }
+  c = mix(c, dk, .62 * k);
+#endif
+  }
   return c;
 }`).replace('#include <color_fragment>', `#include <color_fragment>
     if (vK > 9.5) diffuseColor.rgb = weave(diffuseColor.rgb, vK - 10., vQ, vE);
@@ -237,8 +241,8 @@ export const FACEWEAR = [
 // ---- faces: a transparent picture on the front of the head ----
 const FW = 0.84, FY = 1.89, faces = new Map();
 export function faceMat(c, mood) {
-  const key = [c.eye, c.eyes, c.brow, c.mouth, c.mark, c.hair, c.skin, mood].join(); if (faces.has(key)) return faces.get(key); if (faces.size > 160) { const [k, m] = faces.entries().next().value; m.map.dispose(); m.dispose(); faces.delete(k); }
-  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d'); g.scale(2, 2); g.lineCap = g.lineJoin = 'round'; const es = c.eyes, INK = '#33234d', H = k => '#' + k.getHexString(), brow = H(C(c.hair).lerp(C(0x4a3468), 0.4)), hot = mood === 'angry';
+  const key = [c.eye, c.eyes, c.brow, c.mouth, c.mark, c.hair, c.skin, mood].join(); if (faces.has(key)) return faces.get(key); if (faces.size > (LOW ? 64 : 160)) { const [k, m] = faces.entries().next().value; m.map.dispose(); m.dispose(); faces.delete(k); }
+  const cv = document.createElement('canvas'); cv.width = cv.height = LOW ? 384 : 1024; const g = cv.getContext('2d'); g.scale(cv.width / 512, cv.width / 512); g.lineCap = g.lineJoin = 'round'; const es = c.eyes, INK = '#33234d', H = k => '#' + k.getHexString(), brow = H(C(c.hair).lerp(C(0x4a3468), 0.4)), hot = mood === 'angry';
   const curve = (w, ...p) => { g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); if (p.length === 4) g.lineTo(p[2], p[3]); else g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke(); }, blob = (x, y, a, b = a, r = 0) => { g.beginPath(); g.ellipse(x, y, a, b, r, 0, 7); g.fill(); };
   if (c.mark !== 1) for (const s of [-1, 1]) { g.fillStyle = 'rgba(246,105,120,.17)'; for (const k of [1, 0.8, 0.6, 0.4]) blob(256 + s * 158, 382, 42 * k, 25 * k); }
   if (c.mark === 2) { g.fillStyle = H(C(c.skin).multiplyScalar(0.55)); for (const s of [-1, 1]) for (const [x, y] of [[128, 372], [146, 384], [166, 374], [158, 396], [182, 388]]) blob(256 + s * x, y, 3.6); }
@@ -269,7 +273,7 @@ export function faceMat(c, mood) {
   else if (mood === 'ko' || mood === 'ouch') { blob(256, my + 4, 18, mood === 'ko' ? 22 : 15); g.stroke(); }
   else if (mood === 'happy' || m === 3) { const k = mood === 'happy' ? 1 : 0.66; g.beginPath(); g.moveTo(256 - 38 * k, my - 10); g.quadraticCurveTo(256, my - 2, 256 + 38 * k, my - 10); g.quadraticCurveTo(256, my + 58 * k, 256 - 38 * k, my - 10); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#ff8f9f'; blob(256, my + 15 * k, 13 * k, 7 * k); if (m === 3) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(268, my - 7); g.lineTo(280, my - 8); g.lineTo(273, my + 6); g.fill(); } }
   else if (m === 1) { curve(5, 234, my - 3, 245, my + 12, 256, my - 2); curve(5, 256, my - 2, 267, my + 12, 278, my - 3); } else if (m === 2) curve(5, 243, my + 2, 269, my + 2); else if (m === 4) curve(5, 238, my + 9, 256, my - 8, 274, my + 9); else curve(5, 238, my - 4, 256, my + 14, 274, my - 4);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); faces.set(key, mt); return mt;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = LOW ? 2 : 8; const mt = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); faces.set(key, mt); return mt;
 }
 const faceGeo = (() => { const b = new Bag(), w = C(0xffffff), seen = new Map(); for (let t = 0; t < BODY.i.length; t += 3) { const q = [0, 1, 2].map(k => BODY.i[t + k]); if (!q.every(i => PT[i].z > 0.1 && NR[i].z > 0.12 && PT[i].y > 1.07 && PT[i].y < 1.88 && Math.abs(PT[i].x) < 0.44)) continue; b.ix.push(...q.map(i => { if (!seen.has(i)) seen.set(i, b.vert(PT[i].clone().addScaledVector(NR[i], 0.003), NR[i], w, 0, PT[i], only('head')(), [PT[i].x / FW + 0.5, 1 - (FY - PT[i].y) / FW])); return seen.get(i); })); } return b.geo(); })();
 

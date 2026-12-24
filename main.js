@@ -1,5 +1,5 @@
 // Menu, input, match flow and online play.
-import { Sim, MAPS, F, noInput, buildTiles } from './sim.js';
+import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js';
 import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js';
 import { View, COLORS } from './view.js';
 import { joinRoom, onClaude } from './net.js';
@@ -211,5 +211,11 @@ function frame(now) {
 // an invite link ends in #CODE: go straight in, once the visitor has a character
 let invite = onClaude ? '' : (location.hash.match(/^#([a-z]{4})$/i)?.[1] || '').toUpperCase();
 function invited() { if (!invite || making || net || mode !== 'menu') return; $('code').value = invite; invite = ''; history.replaceState(null, '', location.pathname + location.search); online(false); }
-ui(); if (!customs.length) openMaker(-1, decode(locals[0].a)); if (invite && making) $('mnote').textContent = 'เพื่อนชวนเข้าห้องแล้ว สร้างตัวเสร็จกดบันทึก เดี๋ยวพาเข้าไปเลย'; invited(); show('load', false); requestAnimationFrame(frame);
+ui(); if (!customs.length) openMaker(-1, decode(locals[0].a)); if (invite && making) $('mnote').textContent = 'เพื่อนชวนเข้าห้องแล้ว สร้างตัวเสร็จกดบันทึก เดี๋ยวพาเข้าไปเลย'; 
+view.onLost = gone => { $('err').textContent = gone ? 'มือถือหน่วยความจำเต็ม กำลังลดความละเอียด… ถ้าภาพไม่กลับมา ให้รีเฟรชหน้านี้' : ''; };
+for (const n of ['error', 'unhandledrejection']) addEventListener(n, e => { const m = e.message || e.reason?.message; if (m && !/ResizeObserver|Script error/.test(m)) $('err').textContent = 'เกมสะดุด: ' + m.slice(0, 160); });
+(async () => { // build the colleagues while the loading screen is up, so starting a match is instant
+  for (let i = 0; i < CAST.length; i++) { $('load').textContent = `กำลังตอกบัตรเข้างาน… ${i + 1}/${CAST.length}`; await new Promise(r => setTimeout(r, 0)); view.thumb(i); }
+  await new Promise(r => setTimeout(r, 0)); last = performance.now() - 16; frame(performance.now()); /* first picture, shaders and all, behind the loading screen */ await new Promise(r => setTimeout(r, 60)); show('load', false); invited();
+})();
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__t = { view, frame, get G() { return G; }, get sim() { return sim; }, get net() { return net; }, kb, touch };

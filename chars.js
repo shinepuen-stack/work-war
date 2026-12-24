@@ -57,17 +57,20 @@ function blend(out, a, b, u) { for (const o of [30, 34]) if (a[o] * b[o] + a[o +
 const track = (t, ...p) => { for (let i = 2; i < p.length; i += 2) if (t < p[i]) return p[i - 1] + ((p[i + 1] - p[i - 1]) * (t - p[i - 2])) / (p[i] - p[i - 2]); return p[p.length - 1]; }; // (time, frame) pairs
 const flatDir = key => { const o = (CLIPS[key][0] + (key === 'up' ? 0 : CLIPS[key][1] - 1)) * NV + 30; P1.set(0, 1, 0).applyQuaternion(CQ.set(DATA[o], DATA[o + 1], DATA[o + 2], DATA[o + 3]).normalize()); return Math.atan2(P1.x, P1.z); }, LIE = { ko: flatDir('ko'), flat: flatDir('flat'), up: flatDir('up') }; // which way the head points when lying
 const turnTo = (a, b, k) => a + ((((b - a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * k, wave01 = (t, n) => (1 - Math.cos(t)) * 0.5 * n;
-const made = new Map(); // the regulars keep their geometry; made-to-order people are thrown away with the figure
+const made = new Map(); // finished geometry by look; the regulars are kept, made-to-order people only while recent
+function body(ci) { let g = made.get(ci); if (g) { made.delete(ci); made.set(ci, g); } else { g = makePerson(look(ci)); g.n = 0; made.set(ci, g); let own = [...made].filter(([k]) => typeof k !== 'number'); for (const [k, q] of own.slice(0, Math.max(0, own.length - 10))) if (!q.n && k !== ci) { q.body.dispose(); made.delete(k); } } g.n++; return g; }
+export const MOODS = ['angry', 'ouch', 'ko', 'blink', 'happy', 'calm'];
 export class Chibi {
   constructor(ci) {
-    this.ci = ci; const c = (this.cfg = look(ci)), G = () => new THREE.Object3D(); this.root = new THREE.Group(); let g = made.get(ci); if (!g) { g = makePerson(c); if (typeof ci === 'number') made.set(ci, g); else this.own = g; }
+    this.ci = ci; const c = (this.cfg = look(ci)), G = () => new THREE.Object3D(); this.root = new THREE.Group(); const g = (this.geo = body(ci));
     this.bones = {}; const list = BONES.map(n => { const b = (this.bones[n] = new THREE.Bone()); b.matrixAutoUpdate = false; this.root.add(b); return b; }); this.sk = new THREE.Skeleton(list, ID);
     const skin = (geo, m) => { const o = new THREE.SkinnedMesh(geo, m); o.bind(this.sk, new THREE.Matrix4()); o.frustumCulled = false; this.root.add(o); return o; }; skin(g.body, mat).castShadow = true; this.face = skin(g.face, faceMat(c, 'calm')); this.face.renderOrder = 1;
     this.hair = new THREE.Group(); this.hair.matrixAutoUpdate = false; this.root.add(this.hair); this.tails = tailsOf(c); for (const m of this.tails) this.hair.add(m);
     this.body = G(); this.head = G(); this.arm = [[G(), G()], [G(), G()]]; this.leg = [[G(), G()], [G(), G()]];
     this.hp = [V(), V()]; this.fp = [V(), V()]; this.phase = Math.random() * 6; this.punchT = 1; this.arm1 = 0; this.pn = -1; this.lag = V(); this.fresh = true; this.blink = 2 + Math.random() * 3; this.breath = Math.random() * 6; this.happy = false; this.wave = false; this.last = V(); this.tw = 0; this.swing = 0; this.cq = new THREE.Quaternion(); this.was = {}; this.at = { up: 9, dive: 9, air: 0, stag: 9, toss: 9, joy: 0, wave: 0 }; this.cheer = 'v' + (1 + pick(4)); this.calm = true; this.v = new Float32Array(NV); this.old = new Float32Array(NV); this.mix = 1; this.key = ''; this.psi = 0; this.ph = 0; this.gw = 1; this.ft = FOOT; this.cw = 0; this.koT = 0; this.sq = 0; this.sqT = 0;
   }
-  dispose() { this.sk.dispose(); for (const m of this.tails) m.geometry.dispose(); if (this.own) this.own.body.dispose(); }
+  dispose() { this.sk.dispose(); for (const m of this.tails) m.geometry.dispose(); this.geo.n--; }
+  picture(m) { return faceMat(this.cfg, m).map; }
   bash(k) { this.sq = Math.max(this.sq, k); this.sqT = 0; } // the head squashes and springs back
   mood(m) { if (this.md !== m) { this.md = m; this.face.material = faceMat(this.cfg, m); } }
   drive(n, rest, pos, rot, sx = 1, sy = 1, sz = 1) { return this.bones[n].matrix.compose(pos, rot, ONE).multiply(H.makeScale(sx, sy, sz)).multiply(H.makeTranslation(-rest.x, -rest.y, -rest.z)); }
