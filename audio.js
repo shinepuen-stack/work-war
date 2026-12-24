@@ -1,5 +1,5 @@
 // All sound is synthesised, so there are no files to load.
-import { EV } from './sim.js';
+import { EV } from './sim.js?v=5';
 let ac = null, out = null, noise = null, on = true, next = 0, step = 0;
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.5 : 0; }
 export function wake() {

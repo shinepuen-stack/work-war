@@ -62,6 +62,7 @@ details{font-size:15px}summary{min-height:44px;display:flex;align-items:center;f
 #acts [data-k="1"]{right:0;bottom:0;width:calc(var(--b)*1.42);height:calc(var(--b)*1.42);background:var(--pink);color:#fff;font-size:clamp(20px,6.4vmin,30px)}#acts [data-k="1"].dn{background:#c4301d}#acts [data-k="0"]{right:calc(var(--b)*1.55);bottom:0}#acts [data-k="2"]{right:calc(var(--b)*1.28);bottom:calc(var(--b)*1.13)}#acts [data-k="3"]{right:calc(var(--b)*.12);bottom:calc(var(--b)*1.56)}
 #turn{position:fixed;inset:0;z-index:8;display:none;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:var(--paper)}#turn h2{font-size:26px}#turn i{width:64px;height:112px;border:5px solid var(--ink);border-radius:14px;animation:turn 2.4s ease-in-out infinite}@keyframes turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
 @media(orientation:portrait) and (pointer:coarse){body:not(.tall) #turn{display:grid}}
+#ver{position:fixed;right:8px;bottom:4px;z-index:6;font-size:12px;color:#2b1a2e;background:#fffc;border-radius:8px;padding:1px 8px;pointer-events:none}.ingame #ver{display:none}
 #err{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:7;max-width:80vw;padding:4px 12px;border-radius:10px;background:#2b1a2e;color:#fff;font-size:13px;pointer-events:none}#err:empty{display:none}
 #quit{position:fixed;inset:0;background:#2b1a2e99;display:grid;place-items:center;padding:16px;z-index:5}#quit>div{background:var(--paper);border:3px solid var(--ink);border-radius:22px;padding:22px;display:grid;gap:14px;max-width:340px}
 claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14px;--claude-height:46px}
@@ -124,6 +125,8 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
 <div id="err" role="status"></div>
 <div id="quit" hidden role="dialog" aria-label="ออกจากเกม"><div><h2>ออกจากเกมนี้เลยไหม</h2><p>คะแนนของแมตช์นี้จะหายไป</p><div class="row"><button class="btn sun f" id="stay" type="button">เล่นต่อ</button><button class="btn f" id="leave" type="button">ออก</button></div></div></div>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.hidden)l.textContent='เปิดเกมไม่สำเร็จ ลองรีเฟรชหน้านี้ หรือใช้เบราว์เซอร์รุ่นใหม่'},true)</script>
-<script type="module" src="main.js"></script>
+<div id="ver"></div>
+<script>{const V='5';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
+<script type="module" src="main.js?v=5"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Draws a snapshot: arenas, sea, sky, items, sparks, camera.
-import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js';
-import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js';
+import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js?v=5';
+import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=5';
 
 export const COLORS = ['#ff4d6d', '#2f8bff', '#ffc21a', '#22b573', '#a259ff', '#ff8a1f'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = sph(1, 18, 14);
