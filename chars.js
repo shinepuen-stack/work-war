@@ -1,8 +1,8 @@
 // Who people are (look codes, the office regulars) and how they move.
-import { LINK, FOOT } from './sim.js?v=9';
-import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=9';
-import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=9';
-import { CLIPS, DATA } from './moves.js?v=9';
+import { LINK, FOOT } from './sim.js?v=10';
+import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=10';
+import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=10';
+import { CLIPS, DATA } from './moves.js?v=10';
 export { THREE, Paint, toon, sph, LINK };
 
 // ---- a look is 'y' + one base-36 digit per part ----

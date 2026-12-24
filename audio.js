@@ -1,5 +1,5 @@
 // Recorded sounds come in one packed file; until it has arrived (or if it never does) everything is synthesised.
-import { EV } from './sim.js?v=9';
+import { EV } from './sim.js?v=10';
 let ac = null, out = null, noise = null, on = true, next = 0, step = 0;
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.5 : 0; }
 export function wake() {
@@ -21,9 +21,10 @@ async function load() {
       const at = 4 + n + h.o; let q;
       if (h.loop) { // music: cut to exactly whole bars so it repeats in time
         const m = await new Promise((ok, no) => { const p = ac.decodeAudioData(all.slice(at, at + h.n), ok, no); if (p) p.catch(no); }), d = m.getChannelData(0), sr = m.sampleRate; let on = 0; while (on < sr && Math.abs(d[on]) < 0.02) on++; on = Math.max(0, on - Math.round(sr * 0.004));
-        q = ac.createBuffer(m.numberOfChannels, Math.round(h.loop * sr), sr); for (let c = 0; c < m.numberOfChannels; c++) q.copyToChannel(m.getChannelData(c).subarray(on, on + q.length), c);
+        const from = Math.round((h.from || 0) * sr), f = Math.min(from, 700); q = ac.createBuffer(m.numberOfChannels, from + Math.round(h.loop * sr), sr); // `from`: an opening heard once, before the part that repeats
+        for (let c = 0; c < m.numberOfChannels; c++) { const w = q.getChannelData(c); w.set(m.getChannelData(c).subarray(on, on + q.length)); for (let i = 0; i < f; i++) { const u = i / f, z = q.length - f + i; w[z] = w[z] * (1 - u) + w[from - f + i] * u; } }
       } else { const v = new DataView(all, at, h.n), len = h.n >> 1; q = ac.createBuffer(1, len, h.sr); const d = q.getChannelData(0); for (let i = 0; i < len; i++) d[i] = v.getInt16(i * 2, true) / 32768; }
-      b[k] = { q, g: h.g };
+      b[k] = { q, g: h.g, from: h.from || 0 };
     }
     bank = b; tune();
   } catch (e) { failed = true; console.warn(e); }
@@ -32,7 +33,7 @@ function play(k, vol = 1, rate = 1, wait = 0, len = 0) { // false when the recor
   const s = bank?.[k]; if (!s) return false; const t = ac.currentTime + wait; if (t - (lastAt[k] ?? -9) < 0.045) return true; lastAt[k] = t;
   const o = ac.createBufferSource(), g = ac.createGain(); o.buffer = s.q; o.playbackRate.value = rate; g.gain.value = s.g * vol; if (len) { g.gain.setValueAtTime(s.g * vol, t + len * 0.6); g.gain.linearRampToValueAtTime(0, t + len); } o.connect(g).connect(out); o.start(t); if (len) o.stop(t + len); return true;
 }
-function loop(k, vol, fade) { const s = bank?.[k]; if (!s) return null; const o = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; o.buffer = s.q; o.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(s.g * vol, t + fade); o.connect(g).connect(bus); o.start(); return { k, stop() { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + 0.5); o.stop(n + 0.55); } }; }
+function loop(k, vol, fade) { const s = bank?.[k]; if (!s) return null; const o = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; o.buffer = s.q; o.loop = true; o.loopStart = s.from; o.loopEnd = s.q.duration; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(s.g * vol, t + fade); o.connect(g).connect(bus); o.start(); return { k, stop() { const n = ac.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + 0.5); o.stop(n + 0.55); } }; }
 function tune() { // start what this screen should have, stop the rest
   if (!bank) return; if (song?.k !== want) { song?.stop(); song = want ? loop(want, 1, 0.15) : null; } if (room !== !!air) { air?.stop(); air = room ? loop('office', 0.35, 1.5) : null; }
 }
