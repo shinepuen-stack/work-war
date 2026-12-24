@@ -1,6 +1,6 @@
 // Draws a snapshot: arenas, sea, sky, items, sparks, camera.
-import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js?v=6';
-import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=6';
+import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js?v=7';
+import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=7';
 
 export const COLORS = ['#ff4d6d', '#2f8bff', '#ffc21a', '#22b573', '#a259ff', '#ff8a1f'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = sph(1, 18, 14);
@@ -53,7 +53,7 @@ export class View {
     for (let i = 0; i < 520; i++) { const a = R() * 6.283, d = 3 + Math.sqrt(R()) * 46, s = 1 + R() * 0.9; this.sheetAt.push([Math.cos(a) * d, Math.sin(a) * d, R() * 6.28, R() * 0.5 - 0.25, s]); this.sheets.setColorAt(i, new THREE.Color([0xffffff, 0xf3f6ff, 0xfff3a6, 0xffffff, 0xffd3df, 0xd6ecff][i % 6])); } this.scene.add(this.sheets);
     this.world = new THREE.Group(); this.scene.add(this.world); this.arena = new THREE.Group(); this.world.add(this.arena); this.far = new THREE.Group(); this.scene.add(this.far);
     this.sparks = []; const im = (this.spark = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial(), 260)); im.frustumCulled = false; im.count = 0; this.world.add(im); for (let i = 0; i < 260; i++) im.setColorAt(i, new THREE.Color(0xffffff)); this.sparks.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, l: 1, k: 4, s: 0.001, c: new THREE.Color(0xffffff) }); /* one unseen spark, so its shader is ready before the first hit */
-    this.men = []; this.key = ''; this.items = []; this.lastEv = -1; this.map = -1; this.onEvent = () => {}; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.men = []; this.key = ''; this.items = []; this.lastEv = -1; this.map = -1; this.onEvent = () => {}; this.onFall = () => {}; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.stop = this.slowmo = this.kick = 0; this.kickAt = V(); this.hum = []; this.pops = [0, 1].flatMap(k => { const tx = popTexture(k); return Array.from({ length: 6 }, () => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); o.scale.setScalar(0.001); o.size = 0.001; o.life = 1; o.renderOrder = 5; o.k = k; o.l = 0.05; /* drawn once, unseen, so the first hit has nothing left to prepare */ this.world.add(o); return o; }); });
     this.shift = [0, 0]; this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -176,14 +176,14 @@ export class View {
     s.p.forEach((p, i) => { const m = this.men[i]; if (!m) return; const fl = p[7], alive = !!(fl & F.alive), ax = p[0] / 1000, ay = p[1] / 1000, az = p[2] / 1000;
       m.root.visible = alive; m.ring.visible = alive && !(fl & F.held) && ay > -0.3 && (!opt.noRing || this.time < 0.3); m.ring.scale.setScalar(opt.noRing ? 0.001 : 1); m.alive = alive; m.fl = fl; if (!alive) { m.new = true; return; }
       const kk = m.new || Math.hypot(ax - m.a.x, az - m.a.z) > 5 ? 1 : k; if (kk === 1) m.fresh = true; m.a.lerp(T1.set(ax, ay, az), kk); m.b.lerp(T1.set(p[3] / 1000, p[4] / 1000, p[5] / 1000), kk);
-      const yw = opt.happy === i ? 0 : p[6] / 100, dy = ((yw - m.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.y += dy * (m.new ? 1 : opt.happy === i ? Math.min(1, dt * 7) : k); if (m.new) m.last.copy(m.a); m.new = false; m.happy = opt.happy === i || opt.happy === 'all'; m.wave = !!opt.wave && i === 0; m.calm = !!opt.menu;
+      const yw = opt.happy === i ? 0 : p[6] / 100, dy = ((yw - m.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.y += dy * (m.new ? 1 : opt.happy === i ? Math.min(1, dt * 7) : k); if (m.new) m.last.copy(m.a); if (ay > -0.2) m.fell = false; else if (ay < -1.1 && !m.fell && !opt.menu) { m.fell = true; this.onFall(i); } m.new = false; m.happy = opt.happy === i || opt.happy === 'all'; m.wave = !!opt.wave && i === 0; m.calm = !!opt.menu;
       m.pose(m.a, m.b, m.y, { ko: fl & F.ko, ground: fl & F.ground, carry: fl & F.carry, held: fl & F.held, dive: fl & F.dive, item: fl & F.item, stagger: fl & F.stagger }, p[9], dt, t);
       if (!(fl & F.ground) && fl & (F.ko | F.stagger) && !(fl & F.held) && Math.random() < dt * 45) this.burst(m.a.x, m.a.y, m.a.z, 1, ['#ffffff', '#e9edf5'], 0.6, 0.2, 0.6);
       m.ring.position.set(m.a.x, 0.025, m.a.z); if (fl & F.ko && Math.random() < dt * 5) this.burst(m.b.x, m.b.y + 0.5, m.b.z, 1, ['#ffe066'], 1.2, 0.12, 1.5);
       if (ay > -3) { any++; box[0] = Math.min(box[0], ax); box[1] = Math.max(box[1], ax); box[2] = Math.min(box[2], az); box[3] = Math.max(box[3], az); } });
     // items
     while (this.items.length > s.i.length) this.world.remove(this.items.pop().g);
-    s.i.forEach((d, i) => { let it = this.items[i]; if (!it || it.type !== d[0]) { if (it) this.world.remove(it.g); it = this.items[i] = this.itemMesh(d[0]); it.first = true; }
+    s.i.forEach((d, i) => { let it = this.items[i]; if (it) it.h = d[5]; if (!it || it.type !== d[0]) { if (it) this.world.remove(it.g); it = this.items[i] = this.itemMesh(d[0]); it.first = true; it.h = d[5]; }
       const h = d[5] >= 0 ? this.men[d[5]] : null; if (h && h.alive) { const pt = h.punchT, sw = pt < 0.3 ? Math.sin(Math.min(1, pt / 0.24) * Math.PI) * 1.9 - (pt < 0.07 ? 0.8 : 0) : 0; h.grip(d[0], it.g, it.m, sw); it.first = true; }
       else { T1.set(d[1] / 1000, d[2] / 1000 - (d[0] === 2 ? 0 : 0.05), d[3] / 1000); it.g.position.lerp(T1, it.first ? 1 : k); it.first = false; it.g.rotation.set(0, d[4] / 100 + t * 1.2, 0); it.m.position.y = 0; it.m.rotation.set(0, 0, d[0] === 2 ? 0 : 0.5); }
       const fuse = d[6]; it.g.scale.setScalar(fuse >= 0 ? 1.05 + Math.sin(t * (fuse < 1200 ? 34 : 16)) * 0.13 : 1.05); if (fuse >= 0 && Math.random() < dt * 40) this.burst(it.g.position.x, it.g.position.y + 0.7, it.g.position.z, 1, ['#ffffff', '#e9edf5'], 1, 0.1, 3); });
@@ -203,6 +203,7 @@ export class View {
     this.r.render(this.scene, c);
   }
   point(x, y, z, out) { T1.set(x, y, z); this.world.localToWorld(T1); T1.project(this.cam); out[0] = (T1.x * 0.5 + 0.5) * innerWidth; out[1] = (-T1.y * 0.5 + 0.5) * innerHeight; return T1.z < 1; }
+  armed(x, z) { let best = 2.4, w; for (const it of this.items) { const m = this.men[it.h]; if (!m || !m.alive || it.type > 1) continue; const d = Math.hypot(m.a.x - x, m.a.z - z); if (d < best && d > 0.05) { best = d; w = it.type; } } return w; } // what the nearest armed person holds
   label(i, out) { const m = this.men[i]; if (!m || !m.alive) return null; T1.copy(m.b); T1.y += 0.72; this.world.localToWorld(T1); T1.project(this.cam); if (T1.z > 1) return null; out[0] = (T1.x * 0.5 + 0.5) * innerWidth; out[1] = (-T1.y * 0.5 + 0.5) * innerHeight; return out; }
 }
 const T1 = V(), T2 = V(), M = new THREE.Matrix4(), E = new THREE.Euler(), QQ = new THREE.Quaternion();

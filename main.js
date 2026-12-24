@@ -1,9 +1,9 @@
 // Menu, input, match flow and online play.
-import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=6';
-import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=6';
-import { View, COLORS } from './view.js?v=6';
-import { joinRoom, onClaude } from './net.js?v=6';
-import { sfx, wake, setSound } from './audio.js?v=6';
+import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=7';
+import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=7';
+import { View, COLORS } from './view.js?v=7';
+import { joinRoom, onClaude } from './net.js?v=7';
+import { sfx, wake, setSound, scene } from './audio.js?v=7';
 
 const $ = id => document.getElementById(id), GOAL = 3, MAX = 6;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -13,9 +13,10 @@ const view = new View($('c'), coarse), thumb = a => view.thumb(a);
 // ---- comic words on the big hits, and a count of stress let out ----
 const WORDS = { 1: ['ลาออก!', 'หมดแรง…', 'ขอลาพัก!', 'เบิร์นเอาต์!'], 7: ['กาแฟหก!!', 'เดือดแล้ว!!'], 8: ['เดดไลน์!', 'แก้อีกรอบ!', 'ประชุมด่วน!', 'โอที!', 'งานเข้า!', 'ส่งวันนี้!', 'ตัดงบ!'], 6: ['กลับบ้านก่อนนะ~', 'ตกงาน!', 'จมกองเอกสาร!'] };
 let stress = 0;
+view.onFall = () => sfx('scream');
 view.onEvent = (ty, x, y, z, id) => {
   if (touchSeen && (ty === EV.hit || ty === EV.bonk || ty === EV.ko)) { const i = net ? G?.ro.findIndex(r => r.id === net.me()) : 0; if (view.near([i], x, z)) { try { navigator.vibrate?.(ty === EV.ko ? [60, 30, 90] : ty === EV.bonk ? 45 : 20); } catch {} } }
-  sfx(ty); if (ty === 0 || ty === 8) stress++; const w = WORDS[ty]; if (!w || $('words').childElementCount > 7) return;
+  sfx(ty, ty === EV.hit || ty === EV.bonk ? view.armed(x, z) : undefined); if (ty === 0 || ty === 8) stress++; const w = WORDS[ty]; if (!w || $('words').childElementCount > 7) return;
   const q = [0, 0]; if (!view.point(x, Math.max(y, -1.5) + 0.9, z, q)) return; const e = el('div', 'word w' + ty, w[id % w.length]); e.style.left = Math.max(80, Math.min(innerWidth - 80, q[0])) + 'px'; e.style.top = Math.max(120, q[1]) + 'px'; e.style.setProperty('--r', ((id * 37) % 24) - 12 + 'deg'); $('words').append(e); setTimeout(() => e.remove(), 950);
 };
 
@@ -200,7 +201,7 @@ function menuSnap(n, yaw) { return { t: 0, pre: 0, m: 0, tl: '0'.repeat(tlen), i
 // ---- frame loop ----
 let last = performance.now();
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; pollPads();
+  requestAnimationFrame(frame); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; pollPads(); { const f = mode !== 'menu' && G && G.ph !== 'lobby' && G.s; scene(f && G.ph !== 'over' ? 'chase' : 'quirky', !!f && G.s.m !== 1); }
   if (net) { const was = G?.ph; if (isHost) { if (G.ph !== 'lobby') hostTick(dt); } else readHost(dt); if (net) publish(now); if (net && G && was !== G.ph && (was === 'lobby' || G.ph === 'lobby')) { rosterKey = ''; view.snap = true; ui(); } } else if (mode === 'local') hostTick(dt);
   if (mode === 'menu' || !G || G.ph === 'lobby' || !G.s) {
     if (mode === 'online' && G) lobbyUi(); let list = mode === 'online' && G?.ro.length ? G.ro.map(r => r.a) : locals.map(l => l.a); if (mode === 'online') { const i = G.ro.findIndex(r => r.id === net?.me()); if (i > 0) list.unshift(list.splice(i, 1)[0]); }
