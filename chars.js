@@ -46,15 +46,17 @@ export function look(a) { if (typeof a === 'number') return CAST[a]; let c = loo
 const X = V(), Y = V(), Z = V(), M = new THREE.Matrix4(), H = new THREE.Matrix4(), T1 = V(), T2 = V(), K = V(), A1 = V(), A2 = V(), A3 = V(), PO = V(), Q = new THREE.Quaternion(), E = new THREE.Euler(), Q2 = new THREE.Quaternion(), ONE = V(1, 1, 1), DOWN = V(0, -1, 0);
 const side = (v, i) => V(v.x * (i ? 1 : -1), v.y, v.z), JT = Object.fromEntries(Object.entries(J).map(([k, v]) => [k, [side(v, 0), side(v, 1)]])), ID = BONES.map(() => new THREE.Matrix4());
 const seg = (a, b) => [0, 1].map(i => { const d = JT[b][i].clone().sub(JT[a][i]); return { u: JT[a][i], len: d.length(), q: new THREE.Quaternion().setFromUnitVectors(d.normalize(), DOWN) }; }), SEG = { a: seg('sh', 'el'), b: seg('el', 'wr'), l: seg('hip', 'kn'), k: seg('kn', 'an') };
-// a frame of a recorded move, blended between samples; mir swaps left and right
-const FPS = 20, SA = new Float32Array(28), SL = new Float32Array(28), CQ = new THREE.Quaternion(), CT = V(), PC = V(), IDQ = new THREE.Quaternion();
-function sample(out, key, f, loop, mir) {
-  const [at, n] = CLIPS[key], last = n - 1; f = loop ? ((f % last) + last) % last : Math.max(0, Math.min(last, f)); const i = Math.floor(f), u = f - i, a = (at + i) * 28, b = (at + Math.min(last, i + 1)) * 28;
-  for (let k = 0; k < 24; k++) { const j = mir ? (k + 12) % 24 : k; out[k] = ((DATA[a + j] * (1 - u) + DATA[b + j] * u) / 100) * (mir && k % 3 === 0 ? -1 : 1); }
-  for (let k = 0; k < 4; k++) out[24 + k] = ((DATA[a + 24 + k] * (1 - u) + DATA[b + 24 + k] * u) / 120) * (mir && (k === 1 || k === 2) ? -1 : 1);
+// Recorded moves drive the whole body. A frame is 41 numbers: for the left then the right side the directions of
+// upper arm, forearm, thigh, shin and foot (30), the torso's turn (4), the head's turn (4), the hips' place in leg lengths (3).
+const FPS = 20, NV = 41, TV = new Float32Array(NV), RV = new Float32Array(NV), CT = V(), HC = V(), HU = V(), P0 = V(), P1 = V(), RQ = new THREE.Quaternion(), TQ = new THREE.Quaternion(), HQ = new THREE.Quaternion(), CQ = new THREE.Quaternion(), YUP = V(0, 1, 0), LEG = SEG.l[0].len + SEG.k[0].len, RISE = FOOT - J.hip.y;
+function sample(out, key, f, loop, mir) { // mir swaps left and right
+  const [at, n] = CLIPS[key], last = n - 1; f = loop ? ((f % last) + last) % last : Math.max(0, Math.min(last, f)); const i = Math.floor(f), u = f - i, a = (at + i) * NV, b = (at + Math.min(last, i + 1)) * NV;
+  for (let k = 0; k < NV; k++) { const j = mir && k < 30 ? (k + 15) % 30 : k, v = (DATA[a + j] * (1 - u) + DATA[b + j] * u) / (k < 38 ? 120 : 60); out[k] = mir && (k < 30 ? k % 3 === 0 : k < 38 ? (k - 30) % 4 === 1 || (k - 30) % 4 === 2 : k === 38) ? -v : v; }
 }
+function blend(out, a, b, u) { for (const o of [30, 34]) if (a[o] * b[o] + a[o + 1] * b[o + 1] + a[o + 2] * b[o + 2] + a[o + 3] * b[o + 3] < 0) for (let j = 0; j < 4; j++) a[o + j] *= -1; for (let k = 0; k < NV; k++) out[k] = a[k] + (b[k] - a[k]) * u; }
 const track = (t, ...p) => { for (let i = 2; i < p.length; i += 2) if (t < p[i]) return p[i - 1] + ((p[i + 1] - p[i - 1]) * (t - p[i - 2])) / (p[i] - p[i - 2]); return p[p.length - 1]; }; // (time, frame) pairs
-const ARM = 0.37, LEG = 0.385;
+const flatDir = key => { const o = (CLIPS[key][0] + (key === 'up' ? 0 : CLIPS[key][1] - 1)) * NV + 30; P1.set(0, 1, 0).applyQuaternion(CQ.set(DATA[o], DATA[o + 1], DATA[o + 2], DATA[o + 3]).normalize()); return Math.atan2(P1.x, P1.z); }, LIE = { ko: flatDir('ko'), flat: flatDir('flat'), up: flatDir('up') }; // which way the head points when lying
+const turnTo = (a, b, k) => a + ((((b - a + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * k, wave01 = (t, n) => (1 - Math.cos(t)) * 0.5 * n;
 const made = new Map(); // the regulars keep their geometry; made-to-order people are thrown away with the figure
 export class Chibi {
   constructor(ci) {
@@ -63,9 +65,10 @@ export class Chibi {
     const skin = (geo, m) => { const o = new THREE.SkinnedMesh(geo, m); o.bind(this.sk, new THREE.Matrix4()); o.frustumCulled = false; this.root.add(o); return o; }; skin(g.body, mat).castShadow = true; this.face = skin(g.face, faceMat(c, 'calm')); this.face.renderOrder = 1;
     this.hair = new THREE.Group(); this.hair.matrixAutoUpdate = false; this.root.add(this.hair); this.tails = tailsOf(c); for (const m of this.tails) this.hair.add(m);
     this.body = G(); this.head = G(); this.arm = [[G(), G()], [G(), G()]]; this.leg = [[G(), G()], [G(), G()]];
-    this.hp = [V(), V()]; this.fp = [V(), V()]; this.phase = Math.random() * 6; this.punchT = 1; this.arm1 = 0; this.pn = -1; this.lag = V(); this.fresh = true; this.blink = 2 + Math.random() * 3; this.breath = Math.random() * 6; this.happy = false; this.wave = false; this.last = V(); this.tw = 0; this.swing = 0; this.cq = new THREE.Quaternion(); this.was = {}; this.at = { ko: 9, up: 9, dive: 9, air: 0, stag: 9, toss: 9, joy: 0, wave: 0 }; this.cheer = 'v' + (1 + pick(4)); this.wa = this.wl = 0;
+    this.hp = [V(), V()]; this.fp = [V(), V()]; this.phase = Math.random() * 6; this.punchT = 1; this.arm1 = 0; this.pn = -1; this.lag = V(); this.fresh = true; this.blink = 2 + Math.random() * 3; this.breath = Math.random() * 6; this.happy = false; this.wave = false; this.last = V(); this.tw = 0; this.swing = 0; this.cq = new THREE.Quaternion(); this.was = {}; this.at = { up: 9, dive: 9, air: 0, stag: 9, toss: 9, joy: 0, wave: 0 }; this.cheer = 'v' + (1 + pick(4)); this.calm = true; this.v = new Float32Array(NV); this.old = new Float32Array(NV); this.mix = 1; this.key = ''; this.psi = 0; this.ph = 0; this.gw = 1; this.ft = FOOT; this.cw = 0; this.koT = 0; this.sq = 0; this.sqT = 0;
   }
   dispose() { this.sk.dispose(); for (const m of this.tails) m.geometry.dispose(); if (this.own) this.own.body.dispose(); }
+  bash(k) { this.sq = Math.max(this.sq, k); this.sqT = 0; } // the head squashes and springs back
   mood(m) { if (this.md !== m) { this.md = m; this.face.material = faceMat(this.cfg, m); } }
   drive(n, rest, pos, rot, sx = 1, sy = 1, sz = 1) { return this.bones[n].matrix.compose(pos, rot, ONE).multiply(H.makeScale(sx, sy, sz)).multiply(H.makeTranslation(-rest.x, -rest.y, -rest.z)); }
   // a: hip, b: head (world), f: {ko,ground,carry,held,dive,item,stagger}
@@ -73,48 +76,57 @@ export class Chibi {
     if (this.pn < 0) this.pn = pn; if (pn !== this.pn) { this.pn = pn; this.punchT = 0; this.arm1 ^= 1; }
     this.punchT += dt; const vx = dt > 0 ? (a.x - this.last.x) / dt : 0, vz = dt > 0 ? (a.z - this.last.z) / dt : 0, vy = dt > 0 ? (a.y - this.last.y) / dt : 0; this.last.copy(a);
     const sp = Math.min(6, Math.hypot(vx, vz)); this.sp = (this.sp || 0) + (sp - (this.sp || 0)) * Math.min(1, dt * 12); const loose = f.ko || f.held, run = loose ? 0 : Math.min(1, this.sp / 4);
-    this.phase += dt * (4 + this.sp * 2.6) * (run > 0.05 ? 1 : 0); // short legs, quick steps
+    this.phase += dt * (4 + this.sp * 2) * (run > 0.03 ? 1 : 0); // short legs, quick steps
     Y.subVectors(b, a).normalize(); Z.set(Math.sin(yaw), 0, Math.cos(yaw)); X.set(Math.cos(yaw), 0, -Math.sin(yaw)); X.addScaledVector(Y, -X.dot(Y)); if (X.lengthSq() < 0.05) X.crossVectors(Y, Z); X.normalize(); Z.crossVectors(X, Y).normalize();
-    Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); const s = this.fresh ? 1 : Math.min(1, dt * 26), pt = this.punchT, jab = pt < 0.28 ? Math.sin(Math.min(1, pt / 0.22) * Math.PI) : 0;
-    // which recorded move plays: arms (ka), legs (kl), and how much the chest follows (wt)
-    const A0 = this.at, W0 = this.was, up = (n, on) => { A0[n] = on && !W0[n] ? 0 : A0[n] + dt; W0[n] = on; }; const toss = W0.load && !(f.carry || f.item) && !f.ko && !f.held; A0.up = W0.ko && !f.ko ? 0 : A0.up + dt; A0.toss = toss ? 0 : A0.toss + dt; W0.load = f.carry || f.item; if (f.ko && !W0.ko) this.flat = Math.random() < 0.4;
-    up('ko', !!f.ko); up('dive', !!f.dive); up('air', !f.ground); up('stag', !!f.stagger); up('joy', this.happy); up('wave', this.wave); let ka = 0, kl = 0, wt = 0, mir = false; const free = !f.carry && !f.item;
-    const set = (key, fr, loop, w, legs = true, m = false) => { mir = m; sample(SA, key, fr, loop, m); ka = 1; wt = w; if (legs) { SL.set(SA); kl = 1; } };
-    if (run > 0.05 && f.ground && !f.dive) { sample(SL, 'run', (this.phase / (Math.PI * 2)) * 11, true); SL[8] *= 1.35; SL[20] *= 1.35; SA.set(SL); /* a longer stride reads better from far away */ kl = run; wt = run; ka = run; }
-    if (f.held) ka = kl = wt = 0; else if (f.ko) this.flat ? set('flat', track(A0.ko, 0, 8, 0.7, 28), false, 0) : set('ko', track(A0.ko, 0, 6, 0.8, 38, 1.4, 60), false, 0);
-    else if (f.dive) set('butt', track(A0.dive, 0, 9, 0.14, 18, 0.5, 21), false, 0);
-    else if (this.happy) set(this.cheer, A0.joy * FPS, true, 1); else if (this.wave) set('wave', A0.wave * FPS, true, 0.8);
-    else if (pt < 0.5) set('punch', track(pt, 0, 4, 0.1, 8, 0.24, 12, 0.5, 20), false, 0.7, run < 0.3, !f.item && !!this.arm1);
-    else if (A0.toss < 0.5) set('throw', track(A0.toss, 0, 28, 0.12, 33, 0.5, 46), false, 0.7, run < 0.3);
-    else if (f.stagger && A0.up > 0.5) set('hit', track(A0.stag, 0, 7, 0.1, 13, 0.7, 34), false, 0.8, run < 0.3);
-    else if (A0.up < 0.6 && f.ground) set('up', track(A0.up, 0, 14, 0.6, 58), false, 0.5);
-    else if (!f.ground && A0.air > 0.06) a.y < -0.4 ? set('fall', A0.air * 1.6 * FPS, true, 0) : set('jump', track(A0.air, 0, 6, 0.35, 11, 0.8, 15), false, 0.35);
-    if (!free && ka && !f.ko) ka = 0; if (this.fresh) { this.wa = ka; this.wl = kl; } else { const q = Math.min(1, dt * 18); this.wa += (ka - this.wa) * q; this.wl += (kl - this.wl) * q; } if (!ka) this.wa = 0; if (!kl) this.wl = 0;
-    CQ.set(SA[24], SA[25], SA[26], SA[27]).normalize(); if (wt > 0) CQ.slerp(IDQ, 1 - wt); else CQ.identity(); this.cq.slerp(CQ, this.fresh ? 1 : 1 - Math.exp(-dt * 24));
-    this.head.quaternion.slerp(Q, s); this.body.quaternion.copy(Q).multiply(this.cq); X.set(1, 0, 0).applyQuaternion(this.body.quaternion); Z.set(0, 0, 1).applyQuaternion(this.body.quaternion); const YB = PC.copy(Y); Y.set(0, 1, 0).applyQuaternion(this.body.quaternion); void YB;
-    const bob = f.ground && !loose ? Math.abs(Math.sin(this.phase)) * 0.05 * run + Math.sin(t * 2.6 + this.breath) * 0.005 : 0; this.body.position.copy(a).addScaledVector(Y, bob); const pos = this.body.position;
-    if (this.wl > 0.01 && f.ground && !loose) { let lo = 9; for (const o of [6, 18]) { const hx = (o === 6 ? 1 : -1) * J.hip.x; lo = Math.min(lo, X.y * (hx + SL[o] * LEG) + Y.y * (J.hip.y - FOOT + SL[o + 1] * LEG) + Z.y * SL[o + 2] * LEG); } const jump = this.happy ? Math.max(0, Math.sin(t * 9)) * 0.05 : Math.abs(Math.sin(this.phase)) * 0.04 * run; pos.y += (Math.max(-0.22, Math.min(0.12, J.an.y - FOOT - lo)) + jump) * this.wl; } // keep the lower foot on the floor
-    const hip = T1.set(0, FOOT, 0), D = this.drive('torso', hip, pos, this.body.quaternion); this.drive('head', J.neck, T2.copy(J.neck).applyMatrix4(D), this.head.quaternion); this.hair.matrix.copy(this.bones.head.matrix);
-    const L = (o, x, y, z) => o.copy(pos).addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z), k = this.fresh ? 1 : 1 - Math.exp(-dt * (loose ? 13 : 34)), G = -FOOT;
+    Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); const fr = this.fresh, pt = this.punchT, lieH = Math.hypot(Y.x, Y.z), lie = Math.atan2(Y.x, Y.z);
+    // timers since each thing began
+    const A0 = this.at, W0 = this.was, up = (n, on) => { A0[n] = on && !W0[n] ? 0 : A0[n] + dt; W0[n] = on; }, load = !!(f.carry || f.item), woke = W0.ko && !f.ko, air = !f.ground;
+    A0.toss = W0.load && !load && !f.ko && !f.held && pt > 0.5 ? 0 : A0.toss + dt; W0.load = load; A0.up = woke ? 0 : A0.up + dt; if (woke && lieH > 0.35) this.psi = lie - LIE.up; if (f.ko && !W0.ko) { this.koT = 0; this.flat = false; } W0.ko = !!f.ko;
+    up('dive', !!f.dive); up('air', air); up('stag', !!f.stagger); up('joy', this.happy); up('wave', this.wave);
+    // pick the move: key, frame; `legs` lets the running legs take over below the waist
+    let key = '', legs = false, quick = 0.12; const go = (k, fr2, loop, l, m) => { sample(TV, k, fr2, loop, m); key = k + (m ? 'm' : ''); legs = !!l; }, rw = air || loose ? 0 : Math.min(1, this.sp / 2.4);
+    if (this.force) go(...this.force);
+    else if (f.held) go('fall', t * 34, true);
+    else if (f.ko) { if (A0.air > 0.2 && air) { this.flat = true; this.koT = 0; } else if (!air) this.koT += dt; this.flat ? go('flat', track(this.koT, 0, 4, 0.3, 11, 0.9, 28)) : go('ko', track(this.koT, 0, 2, 0.7, 19, 1.3, 36, 2, 52)); quick = 0.1; }
+    else if (f.dive || (A0.dive < 0.85 && rw < 0.5 && !air)) { go('butt', track(A0.dive, 0, 7, 0.1, 13, 0.2, 16, 0.45, 18, 0.85, 31)); quick = 0.07; }
+    else if (this.happy) go(this.cheer, A0.joy * FPS, true); else if (this.wave) go('wave', A0.wave * FPS, true);
+    else if (air && (a.y < -0.4 || f.stagger || (A0.air > 1.1 && vy < 0))) { go('fall', A0.air * 1.5 * FPS, true); quick = 0.2; }
+    else if (pt < 0.62) { f.item ? go('throw', track(pt, 0, 27, 0.09, 32, 0.2, 38, 0.6, 47), false, true) : go('punch', track(pt, 0, 2, 0.08, 5, 0.18, 6.5, 0.4, 14, 0.62, 19), false, true, !!this.arm1); quick = 0.06; }
+    else if (A0.toss < 0.6) { go('throw', track(A0.toss, 0, 28, 0.1, 33, 0.24, 38, 0.6, 47), false, true); quick = 0.06; }
+    else if (A0.up < 1.1 && !air && !(rw > 0.5 && A0.up > 0.45)) { go('up', track(A0.up, 0, 0, 1.1, 75)); quick = 0.2; }
+    else if (A0.stag < 0.8 && !air && (f.stagger || rw < 0.4)) { go('hit', track(A0.stag, 0, 6, 0.1, 12, 0.35, 20, 0.8, 34), false, true); quick = 0.06; }
+    else if (air && A0.air > 0.05) go('jump', track(A0.air, 0, 2, 0.14, 6, 0.4, 10, 0.75, 14), false);
+    else { f.carry ? go('carry', t * FPS, true) : this.calm ? go('wave', wave01(t * 1.6 + this.breath, 3)) : go('butt', 30 + wave01(t * 3.2 + this.breath, 14)); key = 'idle'; if (rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); blend(TV, TV, RV, rw); } }
+    if (legs && rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); for (const o of [0, 15]) for (let k = 6; k < 15; k++) TV[o + k] += (RV[o + k] - TV[o + k]) * rw; TV[39] += (RV[39] - TV[39]) * rw; }
+    // cross-fade from whatever was showing when the move changed
+    if (key !== this.key) { this.key = key; this.old.set(this.v); this.mix = fr || this.force ? 1 : 0; } this.mix = Math.min(1, this.mix + dt / quick); const v = this.v, e = this.mix; if (e < 1) blend(v, this.old, TV, e * e * (3 - 2 * e)); else v.set(TV);
+    // turn the recording to face the right way; a body being held or flung follows the physics instead
+    const ease = r => (fr ? 1 : 1 - Math.exp(-dt * r)); this.ph += ((f.held || (f.ko && A0.air > 0.1) ? 1 : 0) - this.ph) * ease(14); this.gw += ((air ? 0 : 1) - this.gw) * ease(22); this.ft = fr ? FOOT : this.ft + Math.max(-4 * dt, Math.min(2.2 * dt, (f.ko ? 0.24 : FOOT) - this.ft));
+    if (f.ko && !f.held) { if (lieH > 0.4) this.psi = turnTo(this.psi, lie - LIE[this.flat ? 'flat' : 'ko'], ease(9)); } else if (A0.up < 1.1) this.psi = turnTo(this.psi, yaw, ease(A0.up < 0.35 ? 1.5 : 7)); else this.psi = yaw;
+    const ph = this.ph, gw = this.gw, floor = a.y - this.ft; CQ.set(v[30], v[31], v[32], v[33]).normalize(); RQ.setFromAxisAngle(YUP, this.psi); if (ph > 0.001) RQ.slerp(HQ.copy(CQ).invert().premultiply(Q), ph);
+    TQ.copy(RQ).multiply(CQ); HQ.set(v[34], v[35], v[36], v[37]).normalize().premultiply(RQ); HU.set(0, 1, 0).applyQuaternion(HQ);
+    const sway = this.happy || this.wave || this.force || pt < 0.62 ? 0.32 : 0, cl = q => Math.max(-sway, Math.min(sway, q * LEG)), hipY = Math.max(floor + 0.17, floor + J.an.y + v[39] * LEG + (key === 'idle' ? Math.sin(t * 2.6 + this.breath) * 0.004 : 0));
+    P0.set(cl(v[38]), 0, cl(v[40])).applyQuaternion(RQ); P0.set(a.x + P0.x, a.y - RISE + (hipY - a.y + RISE) * gw, a.z + P0.z);
+    Y.set(0, 1, 0).applyQuaternion(TQ); const ny = Math.min(0.72, (floor + 0.45 - P0.y - 0.5 * HU.y) / (J.neck.y - J.hip.y)); // the big head rests on the floor instead of sinking into it
+    if (gw > 0.5 && ph < 0.5 && Y.y < ny) { const h = Math.hypot(Y.x, Y.z) || 1, q = Math.sqrt(1 - ny * ny) / h; P1.set(Y.x * q, ny, Y.z * q); TQ.premultiply(Q2.setFromUnitVectors(Y, P1)); }
+    X.set(1, 0, 0).applyQuaternion(TQ); Y.set(0, 1, 0).applyQuaternion(TQ); Z.set(0, 0, 1).applyQuaternion(TQ); this.body.quaternion.copy(TQ); this.head.quaternion.copy(HQ);
+    const pos = this.body.position.copy(P0).addScaledVector(Y, RISE).lerp(a, ph), D = this.drive('torso', T1.set(0, FOOT, 0), pos, TQ); this.sqT += dt; this.sq *= Math.exp(-dt * 7); const wob = this.sq * Math.cos(this.sqT * 30); this.drive('head', J.neck, T2.copy(J.neck).applyMatrix4(D), HQ, 1 + wob * 0.26, 1 - wob * 0.32, 1 + wob * 0.26); this.hair.matrix.copy(this.bones.head.matrix);
+    HC.copy(J.neck).applyMatrix4(D).addScaledVector(HU, 0.52); this.cw += ((f.carry ? 1 : 0) - this.cw) * ease(16); const dir = (o, k) => o.set(v[k], v[k + 1], v[k + 2]).normalize().applyQuaternion(RQ), ext = pt < 0.08 ? pt / 0.08 : Math.max(0, Math.min(1, 1 - (pt - 0.17) / 0.15));
     for (let i = 0; i < 2; i++) {
-      const sd = i ? 1 : -1, sw = Math.sin(this.phase + (i ? Math.PI : 0)); let big = 1.12;
-      if (f.carry) L(T1, 0.56 * sd, 0.72, 0.1); else if (f.dive) L(T1, 0.42 * sd, 0.12, -0.2);
-      else if (f.ko) L(T1, 0.52 * sd, 0.36, 0.08); else if (f.held) L(T1, 0.52 * sd, 0.3 + Math.sin(t * 26 + i * 3) * 0.2, 0.18);
-      else if (f.item && i === 0) L(T1, -0.42 + jab * 0.3, 0.14 + (pt < 0.12 ? 0.35 : 0), 0.24 + jab * 0.34);
-      else if (jab && i === this.arm1 && !f.item) { L(T1, 0.08 * sd, 0.3, 0.16 + jab * 0.74); big = 1.12 + jab * 0.55; } else if (pt < 0.6 && !f.item) L(T1, 0.2 * sd, 0.26, 0.3);
-      else if (this.wave && i) L(T1, 0.6 + Math.sin(t * 9) * 0.05, 0.52, 0.14); else if (this.happy) L(T1, 0.6 * sd, 0.62 + Math.sin(t * 10) * 0.05, 0.08);
-      else if (!f.ground) L(T1, 0.52 * sd, 0.42, 0.05); else L(T1, (0.37 - 0.05 * run) * sd, 0.05 + (Math.abs(sw) * 0.05 + 0.06) * run, 0.05 - sw * 0.24 * run);
-      const A = SEG.a[i], F = SEG.b[i], o = i ? 0 : 12, wa = this.wa * (jab && i === this.arm1 && !f.item ? 1 - jab : 1); A1.copy(A.u).applyMatrix4(D);
-      if (wa > 0) { // recorded hand place, kept outside the big head and the round belly
-        let hx = J.sh.x * sd + SA[o] * ARM, hy = J.sh.y - FOOT + SA[o + 1] * ARM, hz = SA[o + 2] * ARM; const dy = hy - 0.98, d = Math.hypot(hx, dy, hz); if (d < 0.68) { const q = 0.68 / (d || 1); hx *= q; hy = 0.98 + dy * q; hz *= q; } if (hy < 0.34) { const e = Math.hypot(hx / 0.36, hz / 0.36); if (e < 1) { hx /= e || 1; hz /= e || 1; } } L(CT, hx, hy, hz); T1.lerp(CT, wa);
-      } this.hp[i].lerp(T1, k); const r = Math.max(1, Math.min(1.75, this.hp[i].distanceTo(A1) / (A.len + F.len) * 1.002)), thin = 1 / Math.sqrt(r); // arms stretch on a big reach
-      PO.copy(Z).multiplyScalar(-1).addScaledVector(X, sd * 0.7).addScaledVector(Y, -0.25); if (wa > 0.5) PO.multiplyScalar(0.12).addScaledVector(X, SA[o + 3]).addScaledVector(Y, SA[o + 4]).addScaledVector(Z, SA[o + 5]); this.limb(this.arm[i], A1, this.hp[i], A.len * r, F.len * r, PO);
+      const sd = i ? 1 : -1, o = i ? 0 : 15, A = SEG.a[i], F = SEG.b[i], hitArm = i === this.arm1 && !f.item && pt < 0.62 ? ext : 0; let big = 1.24 + hitArm * 0.55;
+      // hand: along the recorded arm, a little longer when reaching up or striking so it shows past the big head
+      A1.copy(A.u).applyMatrix4(D); dir(PO, o); dir(CT, o + 3); const long = 1.22 + 0.4 * Math.max(0, (PO.dot(HU) + CT.dot(HU)) / 2) + hitArm * 0.7; T1.copy(A1).addScaledVector(PO, A.len * long).addScaledVector(CT, F.len * long);
+      P1.subVectors(T1, HC); const al = P1.dot(HU), R = 0.6; if (Math.abs(al) < R) { P1.addScaledVector(HU, -al); const w = Math.sqrt(R * R - al * al), d = P1.length(); if (d < w) { if (d < 0.05) P1.copy(X).multiplyScalar(sd); T1.copy(HC).addScaledVector(HU, al).addScaledVector(P1.normalize(), w); } }
+      P1.subVectors(T1, pos); const by = P1.dot(Y); if (by < 0.3 && by > -0.35) { P1.addScaledVector(Y, -by); const d = P1.length(); if (d < 0.31) T1.copy(pos).addScaledVector(Y, by).addScaledVector(d < 0.03 ? P1.copy(X).multiplyScalar(sd) : P1.divideScalar(d), 0.31); }
+      if (this.cw > 0.01) { T1.lerp(CT.copy(pos).addScaledVector(X, 0.56 * sd).addScaledVector(Y, 0.72).addScaledVector(Z, 0.1), this.cw); PO.lerp(P1.copy(X).multiplyScalar(sd), this.cw); }
+      if (gw > 0.5 && ph < 0.5) T1.y = Math.max(T1.y, floor + 0.08);
+      this.hp[i].copy(T1); const r = Math.max(1, Math.min(1.85, this.hp[i].distanceTo(A1) / (A.len + F.len) * 1.002)), thin = 1 / Math.sqrt(r); this.limb(this.arm[i], A1, this.hp[i], A.len * r, F.len * r, PO);
       this.drive('a' + i, A.u, this.arm[i][0].position, Q.copy(this.arm[i][0].quaternion).multiply(A.q), r, thin, thin); Q.copy(this.arm[i][1].quaternion).multiply(F.q); this.drive('b' + i, F.u, this.arm[i][1].position, Q, r, thin, thin); this.drive('h' + i, JT.wr[i], this.hp[i], Q, big, big, big);
-      let pitch = 0; if (f.held) L(T1, 0.13 * sd, G + 0.12, 0.05 + Math.sin(t * 22 + i * 3) * 0.16); else if (f.ko) L(T1, 0.19 * sd, G + 0.08, 0.05); else if (f.dive) L(T1, 0.12 * sd, G + 0.08, -0.1 - i * 0.06);
-      else if (!f.ground) { L(T1, 0.13 * sd, G + 0.17 + i * 0.05, i ? -0.12 : 0.12); pitch = 0.4; }
-      else { const up = Math.max(0, Math.cos(this.phase + (i ? Math.PI : 0))); L(T1, (0.13 - 0.02 * run) * sd, G + J.an.y - bob + up * 0.12 * run, J.an.z + sw * 0.22 * run); pitch = -sw * 0.5 * run; }
-      const U = SEG.l[i], W = SEG.k[i], wl = this.wl; if (wl > 0) { const q = i ? 6 : 18; L(CT, J.hip.x * sd + SL[q] * LEG, J.hip.y - FOOT + SL[q + 1] * LEG, SL[q + 2] * LEG); T1.lerp(CT, wl); } this.fp[i].lerp(T1, k); A1.copy(U.u).applyMatrix4(D); const lr = Math.max(0.8, Math.min(1.25, this.fp[i].distanceTo(A1) / (U.len + W.len))); this.limb(this.leg[i], A1, this.fp[i], U.len * lr * 1.004, W.len * lr * 1.004, wl > 0.5 ? PO.copy(Z).multiplyScalar(0.25).addScaledVector(X, SL[i ? 9 : 21]).addScaledVector(Y, SL[i ? 10 : 22]).addScaledVector(Z, SL[i ? 11 : 23]) : PO.copy(Z).addScaledVector(X, sd * 0.2));
-      this.drive('l' + i, U.u, this.leg[i][0].position, Q.copy(this.leg[i][0].quaternion).multiply(U.q), 1, lr, 1); this.drive('k' + i, W.u, this.leg[i][1].position, Q.copy(this.leg[i][1].quaternion).multiply(W.q), 1, lr, 1); this.drive('f' + i, JT.an[i], this.fp[i], Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)).multiply(Q2.setFromEuler(E.set(loose || f.dive ? 0.5 : pitch, sd * 0.22 * (1 - run), 0))));
+      // leg: thigh and shin exactly as recorded, foot kept out of the floor
+      const U = SEG.l[i], W = SEG.k[i]; A1.copy(U.u).applyMatrix4(D); dir(PO, o + 6); dir(CT, o + 9); T1.copy(A1).addScaledVector(PO, U.len).addScaledVector(CT, W.len); if (gw > 0.5 && ph < 0.5) T1.y = Math.max(T1.y, floor + J.an.y); P0.copy(CT).negate();
+      this.fp[i].copy(T1); const lr = Math.max(0.8, Math.min(1.25, T1.distanceTo(A1) / (U.len + W.len) > 0.99 ? T1.distanceTo(A1) / (U.len + W.len) : 1)); this.limb(this.leg[i], A1, this.fp[i], U.len * lr * 1.002, W.len * lr * 1.002, PO);
+      this.drive('l' + i, U.u, this.leg[i][0].position, Q.copy(this.leg[i][0].quaternion).multiply(U.q), 1, lr, 1); this.drive('k' + i, W.u, this.leg[i][1].position, Q.copy(this.leg[i][1].quaternion).multiply(W.q), 1, lr, 1);
+      dir(CT, o + 12); P0.addScaledVector(CT, -P0.dot(CT)); if (P0.lengthSq() < 0.02) P0.copy(Y).addScaledVector(CT, -Y.dot(CT)); P0.normalize(); this.drive('f' + i, JT.an[i], this.fp[i], Q.setFromRotationMatrix(M.makeBasis(P1.crossVectors(P0, CT), P0, CT)));
     }
     // hair and capes trail behind movement
     T1.set(vx, vy * 0.6, vz).applyQuaternion(Q.copy(this.head.quaternion).invert()); this.lag.lerp(T1, Math.min(1, dt * 8));

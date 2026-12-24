@@ -13,9 +13,9 @@ function tone(f0, f1, len, vol = 0.3, type = 'sine', at = ac.currentTime) { cons
 function hiss(f0, f1, len, vol = 0.3, at = ac.currentTime) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.Q.value = 0.8; b.frequency.setValueAtTime(f0, at); b.frequency.exponentialRampToValueAtTime(f1, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.001, at + len); s.connect(b).connect(g).connect(out); s.start(at, Math.random() * 0.5); s.stop(at + len + 0.02); }
 export function sfx(e) {
   if (!ac || !on) return; const r = 0.9 + Math.random() * 0.2;
-  if (e === EV.hit) { tone(260 * r, 90, 0.11, 0.5, 'triangle'); hiss(1800, 600, 0.06, 0.35); }
-  else if (e === EV.bonk) { tone(420 * r, 70, 0.24, 0.6, 'triangle'); hiss(1200, 200, 0.14, 0.5); tone(900 * r, 500, 0.12, 0.12, 'square'); }
-  else if (e === EV.ko) [880, 740, 587, 440].forEach((f, i) => tone(f, f * 0.8, 0.16, 0.2, 'square', ac.currentTime + i * 0.08));
+  if (e === EV.hit) { tone(190 * r, 48, 0.15, 0.85); tone(300 * r, 90, 0.08, 0.4, 'triangle'); hiss(3600, 900, 0.05, 0.6); }
+  else if (e === EV.bonk) { tone(150 * r, 34, 0.32, 1.1); tone(420 * r, 70, 0.16, 0.5, 'triangle'); hiss(4200, 300, 0.13, 1); hiss(700, 120, 0.22, 0.5); }
+  else if (e === EV.ko) { tone(120, 24, 0.75, 1.4); hiss(5000, 90, 0.45, 1.3); [880, 740, 587, 440].forEach((f, i) => tone(f, f * 0.8, 0.16, 0.16, 'square', ac.currentTime + 0.38 + i * 0.08)); }
   else if (e === EV.jump) tone(280 * r, 620 * r, 0.14, 0.18); else if (e === EV.whoosh) hiss(500, 1700, 0.13, 0.16);
   else if (e === EV.grab) tone(500 * r, 900 * r, 0.09, 0.22, 'triangle'); else if (e === EV.toss) { hiss(400, 2200, 0.25, 0.3); tone(330, 800, 0.2, 0.15); }
   else if (e === EV.splash) { hiss(900, 180, 0.7, 0.7); tone(700, 120, 0.45, 0.2); } else if (e === EV.boom) { hiss(600, 50, 0.9, 1.2); tone(140, 30, 0.6, 0.8); }

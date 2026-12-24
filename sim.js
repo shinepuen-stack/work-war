@@ -113,7 +113,8 @@ export class Sim {
   knock(v, dmg, dx, dy, dz, by) {
     if (!v.alive) return;
     for (const q of [v.a, v.b]) { const k = q === v.b ? 1.15 : 1; q.vx += dx * k; q.vy += dy; q.vz += dz * k; }
-    v.stagger = Math.max(v.stagger, 0.3); v.calm = 0; v.dive = 0;
+    if (v.ko <= 0 && v.hp - dmg <= 0) for (const q of [v.a, v.b]) { q.vx += dx * 0.2; q.vz += dz * 0.2; q.vy += 2; } // the finishing blow sends them flying
+    v.stagger = Math.max(v.stagger, dmg >= 17 ? 0.42 : 0.3); v.calm = 0; v.dive = 0;
     if (by >= 0) v.by = by;
     if (dmg >= 25 && v.hold >= 0) this.release(v);
     if (v.ko > 0) return;
@@ -178,7 +179,7 @@ export class Sim {
       if (d > wide || Math.abs(v.a.y - p.a.y) > 1.3) continue;
       any = true;
       const third = p.combo % 3 === 0;
-      const [dmg, push, up] = wpn === ITEM.keys ? [38, 8.5, 4.5] : wpn === ITEM.binder ? [17, 5, 2.6] : third ? [18, 5.4, 2.6] : [10, 2.9, 1.3];
+      const [dmg, push, up] = wpn === ITEM.keys ? [38, 10, 5] : wpn === ITEM.binder ? [17, 6, 3] : third ? [18, 7.2, 3.6] : [10, 3.4, 1.5];
       this.knock(v, dmg, fx * push, up, fz * push, p.i);
       this.emit(wpn === ITEM.keys || third ? EV.bonk : EV.hit, v.b.x, v.b.y, v.b.z);
     }
@@ -330,7 +331,7 @@ export class Sim {
       for (const [s, o] of [[p, q], [q, p]]) {
         if (s.dive > 0 && !s.diveHit.has(o.i)) {
           s.diveHit.add(o.i); s.dive = 0.05;
-          this.knock(o, 25, Math.sin(s.yaw) * 6.2, 3.4, Math.cos(s.yaw) * 6.2, s.i);
+          this.knock(o, 25, Math.sin(s.yaw) * 7.4, 4, Math.cos(s.yaw) * 7.4, s.i);
           s.a.vx *= 0.2; s.a.vz *= 0.2; s.b.vx *= 0.2; s.b.vz *= 0.2;
           this.emit(EV.bonk, o.b.x, o.b.y, o.b.z);
         } else if (s.thrown > 0 && s.thrownBy !== o.i) {

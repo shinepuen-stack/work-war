@@ -14,6 +14,7 @@ const view = new View($('c'), coarse), thumb = a => view.thumb(a);
 const WORDS = { 1: ['ลาออก!', 'หมดแรง…', 'ขอลาพัก!', 'เบิร์นเอาต์!'], 7: ['กาแฟหก!!', 'เดือดแล้ว!!'], 8: ['เดดไลน์!', 'แก้อีกรอบ!', 'ประชุมด่วน!', 'โอที!', 'งานเข้า!', 'ส่งวันนี้!', 'ตัดงบ!'], 6: ['กลับบ้านก่อนนะ~', 'ตกงาน!', 'จมกองเอกสาร!'] };
 let stress = 0;
 view.onEvent = (ty, x, y, z, id) => {
+  if (touchSeen && (ty === EV.hit || ty === EV.bonk || ty === EV.ko)) { const i = net ? G?.ro.findIndex(r => r.id === net.me()) : 0; if (view.near([i], x, z)) { try { navigator.vibrate?.(ty === EV.ko ? [60, 30, 90] : ty === EV.bonk ? 45 : 20); } catch {} } }
   sfx(ty); if (ty === 0 || ty === 8) stress++; const w = WORDS[ty]; if (!w || $('words').childElementCount > 7) return;
   const q = [0, 0]; if (!view.point(x, Math.max(y, -1.5) + 0.9, z, q)) return; const e = el('div', 'word w' + ty, w[id % w.length]); e.style.left = Math.max(80, Math.min(innerWidth - 80, q[0])) + 'px'; e.style.top = Math.max(120, q[1]) + 'px'; e.style.setProperty('--r', ((id * 37) % 24) - 12 + 'deg'); $('words').append(e); setTimeout(() => e.remove(), 950);
 };
@@ -93,7 +94,8 @@ function hostTick(dt) {
     const v = Array.isArray(p.i) ? p.i.map(q => (Number.isFinite(q) ? q : 0)) : []; return v.length === 6 ? { x: v[0] / 100, z: v[1] / 100, c: v.slice(2) } : null;
   });
   const watching = G.ph === 'play' && sim.pre <= 0 && !G.ro.some((r, i) => !r.b && sim.p[i].alive);
-  acc += Math.min(dt, 0.1) * (watching ? 2.2 : 1); while (acc >= 1 / 60) { sim.step(1 / 60, inputs); acc -= 1 / 60; } G.s = sim.snapshot();
+  acc += Math.min(dt, 0.1) * (watching ? 2.2 : 1) * view.rate; // a solid hit holds time for a moment
+  while (acc >= 1 / 60) { sim.step(1 / 60, inputs); acc -= 1 / 60; } G.s = sim.snapshot();
   if (G.ph === 'play') { const w = sim.winner(); if (w >= 0) { G.w = w; G.ro[w].w++; G.ph = 'end'; timer = 2.8; sim.freeze = true; } }
   else if (G.ph === 'end') { if (timer > 1.6) sim.pre = 0; else sim.pre = 99; if ((timer -= dt) <= 0) { if (G.ro[G.w].w >= GOAL) G.ph = 'over'; else newRound(); } }
 }
@@ -204,7 +206,7 @@ function frame(now) {
     if (making) list = [encode(making.v)]; curRound = -1; view.cast(list); view.frame(dt, menuSnap(list.length, making ? spin : undefined), 60, { menu: true, maker: !!making, close: tab < 2 || tab === 3, wave: !making, noRing: true, happy: undefined }); return;
   }
   if (curRound !== G.rd) { curRound = G.rd; view.lastEv = 0; view.key = ''; view.snap = true; lastPre = 0; lastPh = ''; }
-  view.cast(G.ro.map(r => r.a)); view.frame(dt, G.s, net && !isHost ? 17 : 60, G.ph === 'over' || (G.ph === 'end' && G.w >= 0 && G.s.pre > 0) ? { happy: G.w } : {}); hud();
+  view.hum = G.ro.flatMap((r, i) => (r.b ? [] : [i])); view.cast(G.ro.map(r => r.a)); view.frame(dt, G.s, net && !isHost ? 17 : 60, G.ph === 'over' || (G.ph === 'end' && G.w >= 0 && G.s.pre > 0) ? { happy: G.w } : {}); hud();
 }
 // an invite link ends in #CODE: go straight in, once the visitor has a character
 let invite = onClaude ? '' : (location.hash.match(/^#([a-z]{4})$/i)?.[1] || '').toUpperCase();

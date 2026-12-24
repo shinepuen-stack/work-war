@@ -26,6 +26,12 @@ function slab(tile, y0, h, inset = 0) { // a tile's outline pushed up into a sol
 }
 function rnd(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
+function popTexture(k) { // 0: comic burst, 1: shock ring
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128);
+  if (k) { const q = g.createRadialGradient(0, 0, 70, 0, 0, 124); q.addColorStop(0, '#fff0'); q.addColorStop(0.75, '#fff'); q.addColorStop(1, '#fff0'); g.fillStyle = q; g.fillRect(-128, -128, 256, 256); }
+  else for (const [R, w, col] of [[122, 0.5, '#2b1a2e'], [108, 0.48, '#ffd43b'], [72, 0.5, '#ffffff']]) { g.beginPath(); for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.2832, d = i % 2 ? R * w : R * (i % 4 ? 0.82 : 1); g.lineTo(Math.cos(a) * d, Math.sin(a) * d); } g.fillStyle = col; g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 export class View {
   constructor(canvas, low) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -47,6 +53,7 @@ export class View {
     this.world = new THREE.Group(); this.scene.add(this.world); this.arena = new THREE.Group(); this.world.add(this.arena); this.far = new THREE.Group(); this.scene.add(this.far);
     this.sparks = []; const im = (this.spark = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial(), 260)); im.frustumCulled = false; im.count = 0; this.world.add(im);
     this.men = []; this.key = ''; this.items = []; this.lastEv = -1; this.map = -1; this.onEvent = () => {}; this.time = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.stop = this.slowmo = this.kick = 0; this.kickAt = V(); this.hum = []; this.pops = [0, 1].flatMap(k => { const tx = popTexture(k); return Array.from({ length: 6 }, () => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthTest: false, depthWrite: false })); o.visible = false; o.renderOrder = 5; o.k = k; o.l = 0; this.world.add(o); return o; }); });
     this.shift = [0, 0]; this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, this.low ? 1.4 : 2) * (this.q ?? 1)); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
@@ -116,12 +123,21 @@ export class View {
   tileAt(m, p) { const T = buildTiles(m); let b = -1, bd = 1e9; T.forEach((t, i) => { let x = t.x || 0, z = t.z || 0; if (t.k === 'arc') { const a = Math.atan2(p.z, p.x), A = (a + Math.PI * 2) % (Math.PI * 2), r = Math.hypot(p.x, p.z); if (A >= t.a0 && A <= t.a1 && r > t.r0) { b = i; bd = -1; } return; } if (t.k === 'disc') { if (Math.hypot(p.x, p.z) < t.r && bd > 0) { b = i; bd = 0; } return; } if (t.k === 'box') z = p.z; const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; b = i; } }); return b; }
 
   burst(x, y, z, n, cols, sp, size, up = 2) { for (let i = 0; i < n && this.sparks.length < 260; i++) { const a = Math.random() * 6.28, e = Math.random(); this.sparks.push({ x, y, z, vx: Math.cos(a) * sp * (0.3 + e), vy: up * (0.4 + Math.random()), vz: Math.sin(a) * sp * (0.3 + e), l: 1, k: 1.3 + Math.random() * 1.4, s: size * (0.6 + Math.random() * 0.8), c: new THREE.Color(cols[i % cols.length]) }); } }
+  near(list, x, z, d = 2.6) { return list.some(i => { const m = this.men[i]; return m && m.alive && Math.hypot(m.a.x - x, m.a.z - z) < d; }); }
+  pop(k, x, y, z, size, life) { const o = this.pops.filter(q => q.k === k).sort((p, q) => p.l - q.l)[0]; o.position.set(x, y, z); o.size = size; o.l = o.life = life; o.material.rotation = Math.random() * 6.28; o.visible = true; }
+  impact(x, y, z, p) { // p: how hard. Time only stops when a person (not two bots) is in it
+    let v = null, bd = 1.3; for (const m of this.men) { if (!m?.alive) continue; const d = Math.hypot(m.b.x - x, m.b.y - y, m.b.z - z); if (d < bd) { bd = d; v = m; } } v?.bash(p);
+    this.pop(0, x, y, z, 0.8 + p * 1.2, 0.12 + p * 0.1); if (p > 0.5) this.pop(1, x, y, z, 1.4 + p * 2.6, 0.26);
+    const mine = this.near(this.hum, x, z); this.shake = Math.max(this.shake, (mine ? 1 : 0.35) * (0.08 + p * 0.42)); if (!mine) return;
+    this.stop = Math.max(this.stop, p > 0.9 ? 0.14 : p > 0.5 ? 0.085 : 0.04); if (p > 0.9) this.slowmo = 0.4; if (p > 0.5) { this.kick = Math.max(this.kick, p); this.kickAt.set(x, y, z); }
+  }
+  get rate() { return this.stop > 0 ? 0 : this.slowmo > 0 ? 0.35 : 1; }
   event(e) {
     const [id, ty, X, Y, Z] = e, x = X / 100, y = Y / 100, z = Z / 100; this.onEvent(ty, x, y, z, id);
-    if (ty === EV.hit) this.burst(x, y, z, 9, ['#ffffff', '#ffe066'], 5, 0.11); if (ty === EV.bonk) { this.burst(x, y, z, 18, ['#ffffff', '#ffd43b', '#ff6b6b'], 8, 0.16, 4); this.shake = Math.max(this.shake, 0.22); }
-    if (ty === EV.ko) { this.burst(x, y + 0.3, z, 16, ['#ffe066', '#ffc21a'], 4, 0.17, 6); this.shake = 0.3; } if (ty === EV.jump) this.burst(x, y - 0.4, z, 6, ['#ffffff'], 2.4, 0.09, 0.8);
+    if (ty === EV.hit) { this.burst(x, y, z, 12, ['#ffffff', '#ffe066'], 6.5, 0.13); this.impact(x, y, z, 0.4); } if (ty === EV.bonk) { this.burst(x, y, z, 26, ['#ffffff', '#ffd43b', '#ff6b6b'], 10, 0.15, 5); this.impact(x, y, z, 0.75); }
+    if (ty === EV.ko) { this.burst(x, y + 0.2, z, 40, ['#ffffff', '#ffe066', '#ffc21a', '#ff6b6b'], 12, 0.17, 8); this.impact(x, y, z, 1); } if (ty === EV.jump) this.burst(x, y - 0.4, z, 6, ['#ffffff'], 2.4, 0.09, 0.8);
     if (ty === EV.splash) { this.burst(x, y, z, 40, ['#ffffff', '#fff3a6', '#dfe6f5'], 5, 0.3, 14); this.shake = 0.25; }
-    if (ty === EV.boom) { this.burst(x, y, z, 60, ['#ffffff', '#8a5230', '#c98a55', '#5b321c', '#fff3d6'], 13, 0.36, 8); this.shake = 0.75; }
+    if (ty === EV.boom) { this.burst(x, y, z, 60, ['#ffffff', '#8a5230', '#c98a55', '#5b321c', '#fff3d6'], 13, 0.36, 8); this.shake = 0.9; this.pop(1, x, y, z, 7, 0.4); this.pop(0, x, y, z, 4.4, 0.24); if (this.near(this.hum, x, z, 6)) this.stop = 0.08; for (const m of this.men) if (m?.alive && Math.hypot(m.a.x - x, m.a.z - z) < 3.8) m.bash(1); }
     if (ty === EV.pick) this.burst(x, y + 0.6, z, 6, ['#ffffff', '#8ce99a'], 2, 0.09, 3); if (ty === EV.toss) this.burst(x, y, z, 6, ['#ffffff'], 4, 0.1, 2);
   }
   itemMesh(type) {
@@ -144,6 +160,7 @@ export class View {
   frame(dt, s, crisp, opt = {}) {
     // slow machine: step the resolution down, at most three times
     this.slow = (this.slow ?? 0.016) * 0.98 + dt * 0.02; this.nf = (this.nf || 0) + 1; if (this.nf > 150 && this.slow > 0.024 && (this.q ?? 1) > 0.55) { this.q = (this.q ?? 1) * 0.82; this.nf = 0; this.slow = 0.016; this.resize(); }
+    const real = dt; if (this.stop > 0) { this.stop -= real; dt *= 0.03; } else if (this.slowmo > 0) { this.slowmo -= real; dt *= 0.35; } if (opt.menu) this.stop = this.slowmo = this.kick = 0;
     this.time += dt; const t = this.time, k = 1 - Math.exp(-dt * crisp); this.setMap(s.m);
     const tl = tiltAt(s.m, s.t / 1000); this.tilt = this.tilt || [0, 0]; for (const i of [0, 1]) this.tilt[i] += (tl[i] - this.tilt[i]) * Math.min(1, dt * 8);
     this.world.rotation.set(this.tilt[1], 0, -this.tilt[0]); this.world.position.y = s.m === 1 ? Math.sin(t * 1.1) * 0.08 : 0;
@@ -155,8 +172,9 @@ export class View {
     s.p.forEach((p, i) => { const m = this.men[i]; if (!m) return; const fl = p[7], alive = !!(fl & F.alive), ax = p[0] / 1000, ay = p[1] / 1000, az = p[2] / 1000;
       m.root.visible = alive; m.ring.visible = alive && !(fl & F.held) && ay > -0.3 && !opt.noRing; m.alive = alive; m.fl = fl; if (!alive) { m.new = true; return; }
       const kk = m.new || Math.hypot(ax - m.a.x, az - m.a.z) > 5 ? 1 : k; if (kk === 1) m.fresh = true; m.a.lerp(T1.set(ax, ay, az), kk); m.b.lerp(T1.set(p[3] / 1000, p[4] / 1000, p[5] / 1000), kk);
-      const yw = opt.happy === i ? 0 : p[6] / 100, dy = ((yw - m.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.y += dy * (m.new ? 1 : opt.happy === i ? Math.min(1, dt * 7) : k); if (m.new) m.last.copy(m.a); m.new = false; m.happy = opt.happy === i || opt.happy === 'all'; m.wave = !!opt.wave && i === 0;
+      const yw = opt.happy === i ? 0 : p[6] / 100, dy = ((yw - m.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.y += dy * (m.new ? 1 : opt.happy === i ? Math.min(1, dt * 7) : k); if (m.new) m.last.copy(m.a); m.new = false; m.happy = opt.happy === i || opt.happy === 'all'; m.wave = !!opt.wave && i === 0; m.calm = !!opt.menu;
       m.pose(m.a, m.b, m.y, { ko: fl & F.ko, ground: fl & F.ground, carry: fl & F.carry, held: fl & F.held, dive: fl & F.dive, item: fl & F.item, stagger: fl & F.stagger }, p[9], dt, t);
+      if (!(fl & F.ground) && fl & (F.ko | F.stagger) && !(fl & F.held) && Math.random() < dt * 45) this.burst(m.a.x, m.a.y, m.a.z, 1, ['#ffffff', '#e9edf5'], 0.6, 0.2, 0.6);
       m.ring.position.set(m.a.x, 0.025, m.a.z); if (fl & F.ko && Math.random() < dt * 5) this.burst(m.b.x, m.b.y + 0.5, m.b.z, 1, ['#ffe066'], 1.2, 0.12, 1.5);
       if (ay > -3) { any++; box[0] = Math.min(box[0], ax); box[1] = Math.max(box[1], ax); box[2] = Math.min(box[2], az); box[3] = Math.max(box[3], az); } });
     // items
@@ -167,15 +185,16 @@ export class View {
       const fuse = d[6]; it.g.scale.setScalar(fuse >= 0 ? 1.05 + Math.sin(t * (fuse < 1200 ? 34 : 16)) * 0.13 : 1.05); if (fuse >= 0 && Math.random() < dt * 40) this.burst(it.g.position.x, it.g.position.y + 0.7, it.g.position.z, 1, ['#ffffff', '#e9edf5'], 1, 0.1, 3); });
     // sparks
     const im = this.spark; let n = 0; this.sparks = this.sparks.filter(q => (q.l -= dt * q.k) > 0); for (const q of this.sparks) { q.vy -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; M.makeScale(q.s * q.l, q.s * q.l, q.s * q.l).setPosition(q.x, q.y, q.z); im.setMatrixAt(n, M); im.setColorAt(n++, q.c); } im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    for (const o of this.pops) { if (!o.visible) continue; o.l -= real; if (o.l <= 0) { o.visible = false; continue; } const q = 1 - o.l / o.life; o.scale.setScalar(o.size * (o.k ? 0.25 + 0.75 * Math.sqrt(q) : q < 0.3 ? 0.55 + q * 1.6 : 1.03 - (q - 0.3) * 0.35)); o.material.opacity = o.k ? 0.85 * (1 - q) : q < 0.6 ? 1 : (1 - q) / 0.4; }
     // sea
     const P = this.sea.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); P.setY(i, Math.sin(x * 0.35 + t * 1.2) * 0.32 + Math.sin(z * 0.42 + t * 0.9 + x * 0.12) * 0.3); } P.needsUpdate = true;
     this.sheetAt.forEach(([x, z, r, tl, q], i) => { E.set(tl + Math.sin(t + r) * 0.1, r, tl); M.compose(T1.set(x, -4.35 + Math.sin(x * 0.35 + t * 1.2) * 0.32 + Math.sin(z * 0.42 + t * 0.9 + x * 0.12) * 0.3, z), QQ.setFromEuler(E), T2.set(q * 1.1, 0.04, q * 1.5)); this.sheets.setMatrixAt(i, M); }); this.sheets.instanceMatrix.needsUpdate = true; this.sky.material.uniforms.t.value = t;
     // camera
-    const c = this.cam, asp = c.aspect; let D, at, el = 0.68, ease = 1 - Math.exp(-dt * 2.6);
+    const c = this.cam, asp = c.aspect; let D, at, el = 0.54, ease = 1 - Math.exp(-dt * 2.6);
     if (opt.menu) { el = 0.2; D = opt.maker ? (asp < 1 ? 6.4 : 4.4) * (opt.close ? 0.62 : 1) : asp < 1 ? 9 : 7.4; at = T2.set(0, opt.maker ? (opt.close ? 1.5 : 1.12) : 1.05, 4.4); } else if (opt.happy !== undefined && this.men[opt.happy]?.alive) { const m = this.men[opt.happy]; el = 0.3; D = asp < 1 ? 8 : 6; at = T2.set(m.a.x, 1.05, m.a.z); }
-    else { if (!any) { box[0] = box[2] = -4; box[1] = box[3] = 4; } const w = box[1] - box[0] + 5, h = box[3] - box[2] + 4.4; D = Math.max(w / Math.min(asp, 1.9) * 1.45, h * 1.25, asp < 1 ? 17 : 12.5); D = Math.min(D, asp < 1 ? 36 : 25); at = T2.set((box[0] + box[1]) / 2 * 0.85, 0.3, (box[2] + box[3]) / 2 * 0.85); }
-    if (this.snap) { ease = 1; this.snap = false; } this.camAt.lerp(at, ease); this.camD += (D - this.camD) * ease; this.camEl = (this.camEl ?? el) + (el - (this.camEl ?? el)) * ease; this.shake *= Math.exp(-dt * 6); const sh = this.calm ? 0 : this.shake;
-    c.position.set(this.camAt.x + (Math.random() - 0.5) * sh, this.camAt.y + Math.sin(this.camEl) * this.camD + (Math.random() - 0.5) * sh, this.camAt.z + Math.cos(this.camEl) * this.camD); c.lookAt(this.camAt);
+    else { if (!any) { box[0] = box[2] = -4; box[1] = box[3] = 4; } const w = box[1] - box[0] + 5, h = box[3] - box[2] + 4.4; D = Math.max(w / Math.min(asp, 1.9) * 1.45, h * 1.25, asp < 1 ? 17 : 11.5); D = Math.min(D, asp < 1 ? 36 : 25); at = T2.set((box[0] + box[1]) / 2 * 0.85, 0.3, (box[2] + box[3]) / 2 * 0.85); }
+    if (this.snap) { ease = 1; this.snap = false; } this.camAt.lerp(at, ease); this.camD += (D - this.camD) * ease; this.camEl = (this.camEl ?? el) + (el - (this.camEl ?? el)) * ease; this.shake *= Math.exp(-real * 7); this.kick *= Math.exp(-real * 5); const sh = this.calm ? 0 : this.shake, kq = this.calm ? 0 : this.kick, cd = this.camD * (1 - 0.17 * kq); T1.copy(this.camAt).lerp(this.kickAt, 0.3 * kq);
+    c.position.set(T1.x + (Math.random() - 0.5) * sh, T1.y + Math.sin(this.camEl) * cd + (Math.random() - 0.5) * sh, T1.z + Math.cos(this.camEl) * cd); c.lookAt(T1); c.rotateZ((Math.random() - 0.5) * sh * 0.05);
     const W = innerWidth, H = innerHeight, tx = opt.menu ? (asp < 1 ? [0, 0.27] : [-0.21, 0]) : [0, 0]; for (const i of [0, 1]) this.shift[i] += (tx[i] - this.shift[i]) * Math.min(1, dt * 5); c.setViewOffset(W, H, this.shift[0] * W, this.shift[1] * H, W, H);
     this.r.render(this.scene, c);
   }
