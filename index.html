@@ -127,7 +127,7 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
 <div id="quit" hidden role="dialog" aria-label="ออกจากเกม"><div><h2>ออกจากเกมนี้เลยไหม</h2><p>คะแนนของแมตช์นี้จะหายไป</p><div class="row"><button class="btn sun f" id="stay" type="button">เล่นต่อ</button><button class="btn f" id="leave" type="button">ออก</button></div></div></div>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.hidden)l.textContent='เปิดเกมไม่สำเร็จ ลองรีเฟรชหน้านี้ หรือใช้เบราว์เซอร์รุ่นใหม่'},true)</script>
 <div id="ver"></div>
-<script>{const V='8';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
-<script type="module" src="main.js?v=8"></script>
+<script>{const V='9';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
+<script type="module" src="main.js?v=9"></script>
 </body>
 </html>

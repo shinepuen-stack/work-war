@@ -1,9 +1,9 @@
 // Menu, input, match flow and online play.
-import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=8';
-import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=8';
-import { View, COLORS } from './view.js?v=8';
-import { joinRoom, onClaude } from './net.js?v=8';
-import { sfx, wake, setSound, scene } from './audio.js?v=8';
+import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=9';
+import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=9';
+import { View, COLORS } from './view.js?v=9';
+import { joinRoom, onClaude } from './net.js?v=9';
+import { sfx, wake, setSound, scene } from './audio.js?v=9';
 
 const $ = id => document.getElementById(id), GOAL = 3, MAX = 6;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
