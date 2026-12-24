@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Work War</title>
+<meta name="claude:search" content="Work War: a 3D stress-relief party brawler with cute chibi anime office workers. Make your own big-headed chibi colleague, then punch, grab, throw and headbutt colleagues off a high-rise office, a window-cleaning gondola or a wet floor, with keyboards, binders and boiling coffee. Play against bots, with friends on one keyboard or gamepads, or online with a four-letter room code. On phones it plays in landscape with a thumb stick on the left and action buttons on the right. Every player designs their own character: skin, build, hair, eyes, brows, mouth, top, bottoms, shoes, hats, glasses and boxing gloves. Similar in spirit to Party Animals and Gang Beasts.">
+<meta name="description" content="Work War เกมปาร์ตี้ตีกันในที่ทำงาน สร้างตัวละครหัวโตของตัวเอง แล้วชวนเพื่อนมาต่อย จับ ทุ่ม เล่นในเบราว์เซอร์ได้เลย">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#2b1a2e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Work War"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="Work War"><meta property="og:description" content="สร้างตัวละครหัวโต แล้วชวนเพื่อนร่วมงานมาตีกัน เล่นในเบราว์เซอร์ได้เลย"><meta property="og:type" content="website"><meta property="og:url" content="https://shinepuen-stack.github.io/work-war/"><meta property="og:image" content="https://shinepuen-stack.github.io/work-war/share.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2b1a2e;--pink:#f2452f;--sun:#ffd43b;--paper:#fffdf8}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;overflow:hidden;background:#a9dcff;color:var(--ink);font:16px/1.45 Mitr,"Noto Sans Thai",Tahoma,sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px}
+:focus-visible{outline:3px solid #2f8bff;outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-content:center;font-size:24px;font-weight:600;background:#a9dcff;z-index:9}
+#panel{position:fixed;left:24px;top:24px;bottom:24px;width:min(430px,46vw);display:flex;flex-direction:column;gap:14px;overflow:hidden auto;scrollbar-width:none;padding:22px;background:var(--paper);border:3px solid var(--ink);border-radius:26px}
+h1{margin:0;font-size:clamp(40px,5vw,54px);line-height:1.05;font-weight:700;color:var(--pink);paint-order:stroke;-webkit-text-stroke:0}
+h2,p{margin:0}h2{font-size:17px;font-weight:600}.lead{margin-top:4px}
+#menuOnly,#lobbyOnly,#setup,.grp{display:flex;flex-direction:column;gap:12px}#lobbyOnly{order:-1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.f{flex:1 0 auto}
+input{width:100%;min-height:46px;padding:8px 14px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;-webkit-user-select:text;user-select:text}
+#maker{display:flex;flex-direction:column;gap:12px}#ptabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#ptabs .seg{padding:6px 2px;font-weight:500}#c{touch-action:none}#mtitle{font-size:28px;line-height:1.15}#parts{display:grid;gap:14px}fieldset{border:0;margin:0;padding:0}legend{padding:0;margin-bottom:6px;font-weight:600}
+.sws{display:flex;flex-wrap:wrap;gap:6px}.sw{width:44px;border-radius:50%;border:2.5px solid #2b1a2e40}.sw[aria-pressed=true]{border:4px solid var(--ink);box-shadow:inset 0 0 0 3px var(--paper)}.opts{display:flex;flex-wrap:wrap;gap:6px}.opts .seg{padding:6px 14px}
+#mfoot{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:12px 22px 18px;background:var(--paper);border-top:2.5px solid var(--ink)}#mfoot .main{width:auto;min-height:52px}#mnote{color:#b3123f;font-size:15px}#mnote:empty{display:none}.f1{flex:1}
+.new i{display:grid;place-items:center;aspect-ratio:1;border:2.5px dashed var(--ink);border-radius:13px;font-style:normal;font-size:34px;line-height:1}.new:hover i{background:var(--sun)}
+.pick span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{padding:10px 18px;border:2.5px solid var(--ink);border-radius:14px;background:#fff;font-weight:500}.btn:hover{background:#fff0c2}.btn:active,.pick:active{transform:translateY(2px)}
+.main{background:var(--pink);color:#fff;font-size:22px;font-weight:600;min-height:58px;width:100%}.main:hover{background:#d93420}
+.sun{background:var(--sun)}.sun:hover{background:#ffc400}
+#cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pick{padding:0 0 4px;border:2.5px solid transparent;border-radius:16px;font-size:14px;line-height:1.4}.pick img{display:block;width:100%;border-radius:13px}.pick[aria-pressed=true]{border-color:var(--ink);background:var(--sun);font-weight:600}
+#who{font-weight:600}
+#tabs{display:flex;gap:6px;flex-wrap:wrap}#tabs:empty{display:none}.tab{padding:6px 12px;border-radius:12px;border:2.5px solid var(--c,var(--ink));font-size:14px}.tab[aria-pressed=true]{background:var(--c);color:#fff;font-weight:600}
+#maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.seg{border-radius:12px;background:#e6f1fb;font-size:15px}.seg[aria-pressed=true]{background:var(--ink);color:#fff}
+.step{display:flex;align-items:center;gap:6px;margin-left:auto}.step button{width:44px;border-radius:12px;background:#e6f1fb;font-size:22px}.step output{width:28px;text-align:center;font-size:20px;font-weight:600}
+#code{text-transform:uppercase;width:104px;padding:8px 10px}#note{font-size:15px;color:#b3123f}#note:empty{display:none}
+#roomcode{font-size:56px;line-height:1.05;font-weight:700;letter-spacing:.1em;color:var(--pink);-webkit-user-select:text;user-select:text}
+#roster{list-style:none;margin:0;padding:0;display:grid;gap:6px}#roster li{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 4px;border-radius:14px;background:#eef6fd}#roster img{width:44px;border-radius:11px;border:3px solid var(--c)}#roster em{margin-left:auto;font-style:normal;font-size:14px}
+details{font-size:15px}summary{min-height:44px;display:flex;align-items:center;font-weight:500;cursor:pointer}dl{margin:0;display:grid;grid-template-columns:auto 1fr 1fr;gap:5px 14px}dt{font-weight:500}dd{margin:0}
+#hud{position:fixed;inset:0;pointer-events:none}#hud button{pointer-events:auto}
+#cards{position:absolute;left:14px;top:14px;right:200px;display:flex;flex-wrap:wrap;gap:8px}
+.card{display:flex;gap:8px;align-items:center;width:164px;padding:5px 10px 5px 5px;background:var(--paper);border:2.5px solid var(--ink);border-radius:16px}.card img{width:46px;border-radius:11px;background:var(--c);border:3px solid var(--c)}
+.inf{flex:1}.inf span{display:block;font-size:14px;line-height:1.3;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp{height:8px;border-radius:9px;background:#dde4ec;overflow:hidden}.hp i{display:block;height:100%;border-radius:9px;background:var(--c);transition:width .15s}.st{display:flex;gap:4px;margin-top:4px}.st b{width:10px;height:10px;border-radius:50%;background:#d3dbe5}.st b.on{background:#ffb000;box-shadow:0 0 0 1.5px var(--ink)}
+.card.dead{opacity:.55}.card.dead img{filter:grayscale(1)}.card.ko .hp{background:#ffb3c0}
+#top{position:absolute;right:14px;top:14px;display:flex;gap:8px}#top .btn{font-size:14px;padding:6px 12px}
+#mid{position:absolute;left:0;right:0;top:24%;text-align:center;padding:0 16px}#big{font-size:clamp(90px,16vw,170px);line-height:1;font-weight:700;color:#fff;-webkit-text-stroke:14px var(--ink);paint-order:stroke fill}#big.long{font-size:clamp(34px,6.4vw,72px);line-height:1.2;-webkit-text-stroke-width:10px}#big.pop{animation:pop .35s cubic-bezier(.2,1.7,.4,1)}@keyframes pop{from{transform:scale(.4)}}
+#sub{display:inline-block;margin-top:10px;font-size:20px;font-weight:500;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+#tags{position:absolute;inset:0;overflow:hidden}.nt{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;font-weight:600;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;will-change:transform}.nt.me{z-index:2;font-size:17px;color:var(--sun)}.nt.me::after{content:"";display:block;width:0;margin:1px auto 0;border:7px solid transparent;border-top-color:var(--sun);border-bottom:0}
+#words{position:absolute;inset:0;overflow:hidden}.word{position:absolute;font-size:clamp(24px,3.4vw,40px);font-weight:700;color:var(--sun);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;white-space:nowrap;animation:word .95s ease-out both}.w1{color:#fff}.w7{color:#ff9a5c}.w6{color:#a9dcff}@keyframes word{0%{transform:translate(-50%,-30%) rotate(var(--r)) scale(.3)}18%{transform:translate(-50%,-70%) rotate(var(--r)) scale(1.15)}30%{transform:translate(-50%,-70%) rotate(var(--r))}75%{opacity:1}100%{transform:translate(-50%,-130%) rotate(var(--r));opacity:0}}
+#keys{position:absolute;left:0;right:0;bottom:18px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 14px}#keys div{background:var(--paper);border:2.5px solid var(--ink);border-radius:14px;padding:6px 16px;font-size:15px;text-align:center}
+#over{position:absolute;left:0;right:0;bottom:7%;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 16px;text-align:center}#champ{font-size:clamp(36px,7vw,76px);line-height:1.15;font-weight:700;color:var(--sun);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill}#overNote:empty{display:none}#overNote{background:var(--paper);padding:6px 14px;border-radius:12px}#over .main{width:auto}
+#pads{position:fixed;inset:0;pointer-events:none;--b:clamp(58px,19vmin,92px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px)}
+#zone{position:absolute;left:0;top:76px;bottom:0;width:46%;pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:calc(26px + var(--sl));bottom:calc(24px + var(--sb));width:calc(var(--b)*1.75);height:calc(var(--b)*1.75);border-radius:50%;background:#fff6;border:3px solid var(--ink);display:grid;place-items:center;opacity:.75}#stick.on{opacity:1}#knob{width:44%;height:44%;border-radius:50%;background:var(--paper);border:3px solid var(--ink)}
+#acts{position:absolute;right:calc(18px + var(--sr));bottom:calc(16px + var(--sb));width:calc(var(--b)*3);height:calc(var(--b)*2.75)}#acts button{position:absolute;width:var(--b);height:var(--b);border-radius:50%;border:3px solid var(--ink);background:var(--paper);font-size:clamp(15px,4.6vmin,21px);font-weight:600;pointer-events:auto;touch-action:none;opacity:.92}#acts button.dn{background:var(--sun);transform:scale(.93)}
+#acts [data-k="1"]{right:0;bottom:0;width:calc(var(--b)*1.42);height:calc(var(--b)*1.42);background:var(--pink);color:#fff;font-size:clamp(20px,6.4vmin,30px)}#acts [data-k="1"].dn{background:#c4301d}#acts [data-k="0"]{right:calc(var(--b)*1.55);bottom:0}#acts [data-k="2"]{right:calc(var(--b)*1.28);bottom:calc(var(--b)*1.13)}#acts [data-k="3"]{right:calc(var(--b)*.12);bottom:calc(var(--b)*1.56)}
+#turn{position:fixed;inset:0;z-index:8;display:none;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:var(--paper)}#turn h2{font-size:26px}#turn i{width:64px;height:112px;border:5px solid var(--ink);border-radius:14px;animation:turn 2.4s ease-in-out infinite}@keyframes turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}
+@media(orientation:portrait) and (pointer:coarse){body:not(.tall) #turn{display:grid}}
+#quit{position:fixed;inset:0;background:#2b1a2e99;display:grid;place-items:center;padding:16px;z-index:5}#quit>div{background:var(--paper);border:3px solid var(--ink);border-radius:22px;padding:22px;display:grid;gap:14px;max-width:340px}
+claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14px;--claude-height:46px}
+@media(max-aspect-ratio:1/1){#panel{left:10px;right:10px;bottom:10px;top:44%;width:auto;padding:16px}h1{font-size:38px}#host{flex-basis:100%!important}#code{flex:1}#cards{right:14px;top:66px;gap:6px}.card{width:calc((100% - 12px)/3);padding:4px;gap:5px}.card img{width:34px}.inf span{font-size:13px}#mid{top:26%}}
+@media(max-height:520px) and (min-aspect-ratio:1/1){#panel{top:8px;bottom:8px;left:calc(8px + env(safe-area-inset-left,0px));width:min(430px,50vw);padding:14px;gap:10px;border-radius:20px}h1{font-size:34px}.lead{display:none}.main{min-height:50px;font-size:20px}#mfoot{bottom:-14px;margin:0 -14px -14px;padding:8px 14px 10px}#mfoot .main{min-height:46px}#mtitle{font-size:22px}#maker{gap:9px}#roomcode{font-size:42px}
+#cards{left:calc(10px + env(safe-area-inset-left,0px));top:8px;right:calc(150px + env(safe-area-inset-right,0px));gap:5px;flex-wrap:nowrap}.card{flex:0 1 122px;padding:3px 7px 3px 3px;gap:6px;border-radius:13px}.card img{width:32px;border-width:2px;border-radius:9px}.inf span{font-size:12px}.hp{height:6px}.st{margin-top:3px}.st b{width:8px;height:8px}
+#top{right:calc(10px + env(safe-area-inset-right,0px));top:8px;gap:6px}#top .btn{padding:4px 9px;font-size:13px}#mid{top:19%}#big{font-size:min(15vw,34vh)}#big.long{font-size:min(6vw,13vh)}#sub{font-size:16px;margin-top:4px}#over{bottom:5%;gap:8px}#champ{font-size:min(6.4vw,15vh)}#zone{top:60px}}
+@media(prefers-reduced-motion:reduce){#big.pop{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="สนามต่อสู้ 3 มิติ"></canvas>
+<div id="load">กำลังตอกบัตรเข้างาน…</div>
+<main id="panel" hidden>
+  <div id="menuOnly">
+    <div><h1>Work War</h1><p class="lead">งานเยอะใช่ไหม มาต่อย จับ ทุ่มเพื่อนร่วมงานให้ตกตึก คนสุดท้ายที่เหลือชนะ</p></div>
+    <button class="btn main" id="play" type="button">เล่นเลย</button>
+    <form class="row" id="joinf"><button class="btn sun f" id="host" type="button">สร้างห้องออนไลน์</button><input id="code" maxlength="4" placeholder="รหัสห้อง" autocomplete="off" autocapitalize="characters" aria-label="รหัสห้อง 4 ตัว"><button class="btn" type="submit">เข้าห้อง</button></form>
+    <p id="note" role="status"></p>
+    <button class="btn" id="full" type="button" hidden>เล่นเต็มจอ</button><p id="home2" hidden>อยากได้เต็มจอบน iPhone: กดปุ่มแชร์ของ Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"</p>
+  </div>
+  <div class="grp" id="castBox">
+    <input id="name" maxlength="12" autocomplete="off" aria-label="ชื่อของคุณ">
+    <div id="tabs"></div>
+    <div id="cast"></div>
+    <div class="row"><p class="f1"><span id="who"></span></p><button class="btn" id="edit" type="button" hidden>แก้ตัวนี้</button></div>
+  </div>
+  <div id="maker" hidden>
+    <h2 id="mtitle">สร้างตัวละคร</h2>
+    <input id="myname" maxlength="12" placeholder="ตั้งชื่อตัวละคร" autocomplete="off" aria-label="ชื่อตัวละคร">
+    <div class="row"><button class="btn f" id="mrand" type="button">สุ่มหน้าตา</button><button class="btn f" id="mback" type="button">ยกเลิก</button></div>
+    <div id="ptabs"></div>
+    <div id="parts"></div>
+    <div id="mfoot"><p id="mnote" role="status"></p><div class="row"><button class="btn" id="mdel" type="button">ลบ</button><button class="btn main f" id="msave" type="button">บันทึก</button></div></div>
+  </div>
+  <div id="setup">
+    <div class="row"><h2>บอทร่วมสู้</h2><div class="step"><button type="button" id="minus" aria-label="ลดบอท">−</button><output id="bots">3</output><button type="button" id="plus" aria-label="เพิ่มบอท">+</button></div></div>
+    <div id="maps"></div>
+  </div>
+  <div id="menuTail" class="grp">
+    <button class="btn" id="add2" type="button">เพิ่มเพื่อนเครื่องนี้ (คีย์บอร์ดฝั่งขวา)</button>
+    <details><summary>วิธีเล่น</summary><dl><dt></dt><dt>P1</dt><dt>P2</dt><dt>เดิน</dt><dd>WASD</dd><dd>ลูกศร</dd><dt>โดด</dt><dd>Space</dd><dd>Shift ขวา</dd><dt>ต่อย</dt><dd>F หรือ J</dd><dd>,</dd><dt>จับ / ทุ่ม</dt><dd>G หรือ K</dd><dd>.</dd><dt>พุ่งโขก</dt><dd>H หรือ L</dd><dd>/</dd></dl><p style="margin-top:8px">บนมือถือ: แตะค้างฝั่งซ้ายแล้วลากเพื่อเดิน ปุ่มต่อย โดด จับ และโขกอยู่ฝั่งขวา</p><p style="margin-top:8px">ต่อยจนสลบ แล้วจับทุ่มลงไป ถ้าโดนจับหรือสลบให้กดปุ่มรัวๆ จะหลุดเร็วขึ้น กำลังร่วงให้กดโดดเพื่อตะกายกลับ เก็บคีย์บอร์ดกับแฟ้มมาฟาดได้ ส่วนแก้วกาแฟหยิบแล้วรีบขว้างก่อนเดือด ชนะ 3 ยกเป็นพนักงานดีเด่น มีจอยก็ต่อแล้วกดปุ่ม A เพื่อเข้าร่วม</p><p style="margin-top:8px">หุ่นต้นแบบ: <a href="https://sketchfab.com/3d-models/chibi-base-5ba90c7f776242eba846df58c50bb3cd">"Chibi Base" โดย carlin.chu</a> สัญญาอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a> เพิ่มกระดูก ใบหน้า ผม และชุดสำหรับเกมนี้ ท่าทางแปลงมาจาก Mixamo</p></details>
+  </div>
+  <div id="lobbyOnly" hidden>
+    <div><h2>รหัสห้อง</h2><div id="roomcode"></div></div>
+    <div class="row"><button class="btn" id="copy" type="button">คัดลอกรหัส</button><claude-share></claude-share><button class="btn" id="back" type="button">ออกจากห้อง</button></div>
+    <ul id="roster"></ul><p id="lobNote"></p>
+    <button class="btn main" id="go" type="button">เริ่มสู้</button>
+  </div>
+</main>
+<div id="hud" hidden>
+  <div id="tags"></div><div id="words"></div><div id="cards"></div>
+  <div id="top"><button class="btn" id="snd" type="button"></button><button class="btn" id="exit" type="button">ออก</button></div>
+  <div id="mid" aria-live="polite"><div id="big"></div><div id="sub"></div></div>
+  <div id="keys" hidden><div>WASD เดิน · Space โดด · F ต่อย · G จับ/ทุ่ม · H พุ่งโขก</div><div id="keys2">P2: ลูกศรเดิน · Shift ขวา โดด · , ต่อย · . จับ/ทุ่ม · / พุ่งโขก</div></div>
+  <div id="over" hidden><div id="champ"></div><p id="overNote"></p><div class="row"><button class="btn main" id="again" type="button">เล่นอีกครั้ง</button><button class="btn" id="home" type="button">กลับเมนู</button></div></div>
+</div>
+<div id="pads" hidden><div id="zone"></div><div id="stick"><div id="knob"></div></div><div id="acts"><button type="button" data-k="0">โดด</button><button type="button" data-k="1">ต่อย</button><button type="button" data-k="2">จับ</button><button type="button" data-k="3">โขก</button></div></div>
+<div id="turn"><i></i><h2>หมุนมือถือเป็นแนวนอน</h2><p>เล่นแนวนอนเห็นสนามเต็มจอ<br>ถ้าหน้าจอไม่หมุน ให้ปิดล็อกการหมุนจอก่อน</p><button class="btn" id="tall" type="button">เล่นแนวตั้งไปก่อน</button></div>
+<div id="quit" hidden role="dialog" aria-label="ออกจากเกม"><div><h2>ออกจากเกมนี้เลยไหม</h2><p>คะแนนของแมตช์นี้จะหายไป</p><div class="row"><button class="btn sun f" id="stay" type="button">เล่นต่อ</button><button class="btn f" id="leave" type="button">ออก</button></div></div></div>
+<script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.hidden)l.textContent='เปิดเกมไม่สำเร็จ ลองรีเฟรชหน้านี้ หรือใช้เบราว์เซอร์รุ่นใหม่'},true)</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
