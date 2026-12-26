@@ -1,13 +1,13 @@
 // Who people are (look codes, the office regulars) and how they move.
-import { LINK, FOOT } from './sim.js?v=11';
-import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=11';
-import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=11';
-import { CLIPS, DATA } from './moves.js?v=11';
+import { LINK, FOOT } from './sim.js?v=12';
+import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=12';
+import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=12';
+import { CLIPS, DATA } from './moves.js?v=12';
 export { THREE, Paint, toon, sph, LINK };
 
 // ---- a look is 'y' + one base-36 digit per part ----
 const HAIRC = [0x2a2230, 0x3d3833, 0x8a5638, 0xf2c25e, 0xff7a35, 0xc93636, 0xf57aa4, 0xb9a5ee, 0x8a55d6, 0x2f6fde, 0x2cc3a3, 0xc9ccd8];
-const CLOTH = [0x3565c9, 0x34374a, 0xe5383b, 0xff9d5c, 0xf5c518, 0x2fa36b, 0x7fd6c2, 0x8a63d2, 0xff8fb4, 0x8a5a3c, 0xf4f1ea, 0x36446b];
+const CLOTH = [0x3565c9, 0x34374a, 0xe5383b, 0xff9d5c, 0xf5c518, 0x2fa36b, 0x7fd6c2, 0x8a63d2, 0xff8fb4, 0x8a5a3c, 0xf4f1ea, 0x36446b, 0xb89b5e];
 const EYEC = ['#5c3a21', '#3f6272', '#1c7ed6', '#2b8a3e', '#c2255c', '#6d3fd4', '#c92a2a', '#d9860b'], SKINS = [0xffe8d8, 0xffdcc4, 0xf3c6a0, 0xe0a577, 0xc98a60, 0x8f5a3c];
 const hex = n => '#' + n.toString(16).padStart(6, '0'), names = a => a.map(q => q[0]), cloth = CLOTH.map(hex);
 export const TABS = ['หน้าตา', 'ผม', 'ชุด', 'ของแต่ง'];
@@ -18,6 +18,8 @@ export const PARTS = [ // what the maker offers, in code order; t = tab
   { t: 2, label: 'เสื้อ', opt: names(TOPS) }, { t: 2, label: 'สีเสื้อ', sw: cloth }, { t: 2, label: 'ท่อนล่าง', opt: names(BOTTOMS) }, { t: 2, label: 'สีท่อนล่าง', sw: cloth }, { t: 2, label: 'รองเท้า', opt: ['ผ้าใบ', 'หุ้มข้อ', 'บูต', 'คัทชู', 'แตะ', 'เท้าเปล่า'] }, { t: 2, label: 'สีรองเท้า', sw: cloth },
   { t: 3, label: 'บนหัว', opt: names(HATS) }, { t: 3, label: 'สีของบนหัว', sw: cloth }, { t: 3, label: 'บนหน้า', opt: names(FACEWEAR) }, { t: 3, label: 'มือ', opt: ['มือเปล่า', 'พันผ้านักสู้', 'นวมชกมวย'] },
 ];
+// picking a civil servant's uniform sets the matching trousers or skirt, shoes and colours
+export function dress(v, k) { if (k === 9 && v[9] > 10) { const col = v[9] === 11 ? 12 : 10; v[10] = v[12] = v[16] = col; v[11] = v[11] === 2 || v[11] === 3 ? 2 : 0; v[13] = 3; v[14] = 1; } }
 const size = p => (p.sw || p.opt).length, NP = PARTS.length, rx = new RegExp(`^y[0-9a-z]{${NP}}$`);
 export const encode = v => 'y' + v.map(n => n.toString(36)).join('');
 export const decode = c => [...c.slice(1)].map(d => parseInt(d, 36));
@@ -85,12 +87,13 @@ export class Chibi {
     Q.setFromRotationMatrix(M.makeBasis(X, Y, Z)); const fr = this.fresh, pt = this.punchT, lieH = Math.hypot(Y.x, Y.z), lie = Math.atan2(Y.x, Y.z);
     // timers since each thing began
     const A0 = this.at, W0 = this.was, up = (n, on) => { A0[n] = on && !W0[n] ? 0 : A0[n] + dt; W0[n] = on; }, load = !!(f.carry || f.item), woke = W0.ko && !f.ko, air = !f.ground;
-    A0.toss = W0.load && !load && !f.ko && !f.held && pt > 0.5 ? 0 : A0.toss + dt; W0.load = load; A0.up = woke ? 0 : A0.up + dt; if (woke && lieH > 0.35) this.psi = lie - LIE.up; if (f.ko && !W0.ko) { this.koT = 0; this.flat = false; } W0.ko = !!f.ko;
+    A0.push = W0.hug && !f.carry && !f.ko && !f.held && !f.stagger ? 0 : (A0.push ?? 9) + dt; W0.hug = !!f.carry; A0.shoved = W0.held && !f.held && f.stagger ? 0 : (A0.shoved ?? 9) + dt; W0.held = !!f.held; /* flung backwards, not face down */ A0.toss = W0.load && !load && A0.push > 0.5 && !f.ko && !f.held && pt > 0.5 ? 0 : A0.toss + dt; W0.load = load; A0.up = woke ? 0 : A0.up + dt; if (woke && lieH > 0.35) this.psi = lie - LIE.up; if (f.ko && !W0.ko) { this.koT = 0; this.flat = false; } W0.ko = !!f.ko;
     up('dive', !!f.dive); up('air', air); up('stag', !!f.stagger); up('joy', this.happy); up('wave', this.wave);
     // pick the move: key, frame; `legs` lets the running legs take over below the waist
     let key = '', legs = false, quick = 0.12; const go = (k, fr2, loop, l, m) => { sample(TV, k, fr2, loop, m); key = k + (m ? 'm' : ''); legs = !!l; }, rw = air || loose ? 0 : Math.min(1, this.sp / 2.4);
     if (this.force) go(...this.force);
-    else if (f.held) go('fall', t * 34, true);
+    else if (f.held) { go('butt', 30 + wave01(t * 17, 5)); quick = 0.08; } // pinned: squirms on the spot
+    else if (A0.push < 0.5 && !air) { go('butt', track(A0.push, 0, 30, 0.08, 36, 0.3, 34, 0.5, 30)); quick = 0.05; }
     else if (f.ko) { if (A0.air > 0.2 && air) { this.flat = true; this.koT = 0; } else if (!air) this.koT += dt; this.flat ? go('flat', track(this.koT, 0, 4, 0.3, 11, 0.9, 28)) : go('ko', track(this.koT, 0, 2, 0.7, 19, 1.3, 36, 2, 52)); quick = 0.1; }
     else if (f.dive || (A0.dive < 0.85 && rw < 0.5 && !air)) { go('butt', track(A0.dive, 0, 7, 0.1, 13, 0.2, 16, 0.45, 18, 0.85, 31)); quick = 0.07; }
     else if (this.happy) go(this.cheer, A0.joy * FPS, true); else if (this.wave) go('wave', A0.wave * FPS, true);
@@ -100,12 +103,12 @@ export class Chibi {
     else if (A0.up < 1.1 && !air && !(rw > 0.5 && A0.up > 0.45)) { go('up', track(A0.up, 0, 0, 1.1, 75)); quick = 0.2; }
     else if (A0.stag < 0.8 && !air && (f.stagger || rw < 0.4)) { go('hit', track(A0.stag, 0, 6, 0.1, 12, 0.35, 20, 0.8, 34), false, true); quick = 0.06; }
     else if (air && A0.air > 0.05) { go('jump', track(A0.air, 0, 2, 0.1, 6, 0.3, 10, 0.55, 14), false); sample(RV, 'butt', 30, true); blend(TV, TV, RV, 0.45); } // a hop, not a star jump
-    else { f.carry ? go('carry', t * FPS, true) : this.calm ? go('wave', wave01(t * 1.6 + this.breath, 3)) : go('butt', 30 + wave01(t * 3.2 + this.breath, 14)); key = 'idle'; if (rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); blend(TV, TV, RV, rw); } }
+    else { this.calm ? go('wave', wave01(t * 1.6 + this.breath, 3)) : go('butt', 30 + wave01(t * 3.2 + this.breath, 14)); key = 'idle'; if (rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); blend(TV, TV, RV, rw); } }
     if (legs && rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); for (const o of [0, 15]) for (let k = 6; k < 15; k++) TV[o + k] += (RV[o + k] - TV[o + k]) * rw; TV[39] += (RV[39] - TV[39]) * rw; }
     // cross-fade from whatever was showing when the move changed
     if (key !== this.key) { this.key = key; this.old.set(this.v); this.mix = fr || this.force ? 1 : 0; } this.mix = Math.min(1, this.mix + dt / quick); const v = this.v, e = this.mix; if (e < 1) blend(v, this.old, TV, e * e * (3 - 2 * e)); else v.set(TV);
     // turn the recording to face the right way; a body being held or flung follows the physics instead
-    const ease = r => (fr ? 1 : 1 - Math.exp(-dt * r)); this.ph += ((f.held || (f.ko && A0.air > 0.1) ? 1 : 0) - this.ph) * ease(14); this.gw += ((air ? 0 : 1) - this.gw) * ease(22); this.ft = fr ? FOOT : this.ft + Math.max(-4 * dt, Math.min(2.2 * dt, (f.ko ? 0.24 : FOOT) - this.ft));
+    const ease = r => (fr ? 1 : 1 - Math.exp(-dt * r)); this.ph += ((f.held || (f.ko && A0.air > 0.1) || (A0.shoved < 0.6 && air) ? 1 : f.carry ? 0.9 : 0) - this.ph) * ease(14); this.gw += ((air ? 0 : 1) - this.gw) * ease(22); this.ft = fr ? FOOT : this.ft + Math.max(-4 * dt, Math.min(2.2 * dt, (f.ko ? 0.24 : FOOT) - this.ft));
     if (f.ko && !f.held) { if (lieH > 0.4) this.psi = turnTo(this.psi, lie - LIE[this.flat ? 'flat' : 'ko'], ease(9)); } else if (A0.up < 1.1) this.psi = turnTo(this.psi, yaw, ease(A0.up < 0.35 ? 1.5 : 7)); else this.psi = yaw;
     const ph = this.ph, gw = this.gw, floor = a.y - this.ft; CQ.set(v[30], v[31], v[32], v[33]).normalize(); RQ.setFromAxisAngle(YUP, this.psi); if (ph > 0.001) RQ.slerp(HQ.copy(CQ).invert().premultiply(Q), ph);
     TQ.copy(RQ).multiply(CQ); HQ.set(v[34], v[35], v[36], v[37]).normalize().premultiply(RQ); HU.set(0, 1, 0).applyQuaternion(HQ);
@@ -121,7 +124,9 @@ export class Chibi {
       // hand: along the recorded arm, a little longer when reaching up or striking so it shows past the big head
       A1.copy(A.u).applyMatrix4(D); dir(PO, o); dir(CT, o + 3); const long = 1.22 + 0.4 * Math.max(0, (PO.dot(HU) + CT.dot(HU)) / 2) + hitArm * 0.7; T1.copy(A1).addScaledVector(PO, A.len * long).addScaledVector(CT, F.len * long);
       if (!i) { this.iw += ((f.item && pt > 0.45 ? 1 : 0) - this.iw) * ease(14); if (this.iw > 0.01) T1.lerp(CT.copy(pos).addScaledVector(X, -0.47).addScaledVector(Y, 0.04).addScaledVector(Z, 0.2), this.iw); } // a held thing is kept at the side, clear of the head
-      if (this.cw > 0.01) { T1.lerp(CT.copy(pos).addScaledVector(X, 0.56 * sd).addScaledVector(Y, 0.72).addScaledVector(Z, 0.1), this.cw); PO.lerp(P1.copy(X).multiplyScalar(sd), this.cw); }
+      if (this.cw > 0.01) { T1.lerp(CT.copy(pos).addScaledVector(X, 0.36 * sd).addScaledVector(Y, 0.24 + 0.05 * sd).addScaledVector(Z, 0.92), this.cw); PO.lerp(P1.copy(X).multiplyScalar(sd), this.cw); } // arms round the other person
+      const sh = A0.push < 0.4 ? Math.min(1, A0.push / 0.06) * Math.min(1, (0.4 - A0.push) / 0.2) : 0; if (sh > 0) T1.lerp(CT.copy(pos).addScaledVector(X, 0.2 * sd).addScaledVector(Y, 0.36).addScaledVector(Z, 1.0), sh);
+      if (f.held) T1.lerp(CT.copy(pos).addScaledVector(X, 0.42 * sd).addScaledVector(Y, -0.12 + (f.ko ? 0 : Math.sin(t * 19 + i * 2) * 0.09)).addScaledVector(Z, 0.04), 0.9); // arms pinned to the sides
       const palm = this.geo.palm + (f.item && !i ? 0.05 : 0); for (let n = 0; n < 2; n++) { this.out(T1, palm, false, sd); this.out(T1, palm, true, sd); }
       if (gw > 0.5 && ph < 0.5) T1.y = Math.max(T1.y, floor + 0.08);
       this.hp[i].copy(T1); const r = Math.max(1, Math.min(1.85, this.hp[i].distanceTo(A1) / (A.len + F.len) * 1.002)), thin = 1 / Math.sqrt(r); this.limb(this.arm[i], A1, this.hp[i], A.len * r, F.len * r, PO);

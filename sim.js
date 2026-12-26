@@ -7,17 +7,19 @@ export const MAPS = [
   { id: 'office', name: 'ออฟฟิศชั้น 44', grip: 1 },
   { id: 'gondola', name: 'กระเช้าเช็ดกระจก', grip: 0.9 },
   { id: 'overtime', name: 'โอทีดึก พื้นเพิ่งถู', grip: 0.27 },
+  { id: 'secretary', name: 'เลขาหน้าห้อง', grip: 1 },
 ];
 export const F = { alive: 1, ko: 2, ground: 4, carry: 8, held: 16, dive: 32, item: 64, stagger: 128, spray: 256 };
 export const EV = { hit: 0, ko: 1, jump: 2, whoosh: 3, grab: 4, toss: 5, splash: 6, boom: 7, bonk: 8, warn: 9, fall: 10, pick: 11, wake: 12, spray: 13, print: 14 };
 // keyboard (heavy), binder (quick), boiling coffee (bursts), office chair (rolls, never carried), fire extinguisher (blows people away)
 export const ITEM = { keys: 0, binder: 1, coffee: 2, chair: 3, foam: 4 };
-const CHAIRS = [2, 1, 1], DROPS = [0, 1, 2, 4]; // rolling chairs on each map; what falls from the sky
+const CHAIRS = [2, 1, 1, 1], DROPS = [0, 1, 2, 4]; // rolling chairs on each map; what falls from the sky
 
 // HIP and HEAD are body widths, FOOT is how high the hip stands, LINK hip-to-head
 export const FOOT = 0.62, LINK = 1.07;
 const HIP = 0.4, HEAD = 0.44, FLAT = 0.24, GRAV = 22, RUN = 5.6;
 const WARN = 2.4;
+const HUG = 1.02, HUGT = 2.2, PUSH = 8.2; // how close a hug is, how long it lasts, how hard the shove is
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -34,6 +36,12 @@ export function buildTiles(map) {
       const c = i - (n - 1) / 2;
       const rank = (n / 2 - 0.5 - Math.abs(c)) * 2 + (c > 0 ? 1 : 0);
       T.push({ k: 'box', x: c * w, z: 0, w, d: 10.5, at: rank < 7 ? 24 + rank * 7 : 95 });
+    }
+  } else if (map === 3) { // the hall outside the boss's door: 5 x 4 slabs, the rim goes first
+    const order = [0, 9, 4, 12, 2, 7, 13, 5, 10, 1, 8, 3, 11, 6]; let k = 0;
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+      const rim = r === 0 || r === 3 || c === 0 || c === 4, door = r === 0 && c === 2;
+      T.push({ k: 'box', x: (c - 2) * 2.8, z: (r - 1.5) * 2.6, w: 2.8, d: 2.6, at: rim ? (door ? (k++, 58) : r === 0 && c === 3 ? (k++, 50) : 22 + order[k++] * 2.6) : c === 2 ? 95 : 64 + ((r * 2 + c) % 4) * 6 });
     }
   } else {
     const r = 1.62, h = r * Math.sqrt(3);
@@ -53,6 +61,7 @@ export function buildTiles(map) {
 export function buildProps(map) {
   if (map === 0) return [{ x: 0, z: 0, r: 0.95, h: 1.5 }, { x: 5.7, z: 2.4, r: 0.55, h: 0.9 }, { x: -5.2, z: 3.3, r: 0.55, h: 0.9 }];
   if (map === 1) return [{ x: 0, z: 0, r: 0.35, h: 6 }, { x: 4.5, z: -3.4, r: 0.62, h: 1.2 }, { x: -4.6, z: 3.3, r: 0.62, h: 1.2 }];
+  if (map === 3) return [{ x: 0, z: -4.75, r: 0.45, h: 3, v: 'door' }, ...[-2.1, -1.4, -0.7, 0.7, 1.4, 2.1].map(x => ({ x, z: -4.75, r: 0.4, h: 3 })), { x: 3.45, z: -3.5, r: 0.62, h: 0.95, v: 'desk' }, { x: 4.45, z: -3.5, r: 0.62, h: 0.95 }, { x: 2.5, z: -3.5, r: 0.5, h: 0.95 }, { x: 3.45, z: -4.5, r: 0.42, h: 1.9 }, { x: -4.9, z: -3.4, r: 0.75, h: 0.75, v: 'sofa' }, { x: -3.8, z: -3.4, r: 0.75, h: 0.75 }, { x: 6, z: 3.6, r: 0.5, h: 0.9, v: 'plant' }, { x: -6, z: 3.6, r: 0.5, h: 0.9, v: 'plant' }];
   return [{ x: 0, z: 0, r: 0.85, h: 1.3 }];
 }
 
@@ -84,10 +93,10 @@ export class Sim {
     this.tiles = buildTiles(map).map(t => ({ ...t, s: 0 }));
     this.props = buildProps(map).map(p => ({ ...p, tile: this.tiles.findIndex(t => inTile(t, p.x, p.z)) }));
     this.items = []; this.nextItem = 3; this.ev = []; this.evId = 1; this.lastDead = -1;
-    this.copier = map === 0 ? { ph: 0, t: 6, ang: 0, by: -1 } : null; this.chairT = 0;
+    this.copier = map === 0 ? { ph: 0, t: 6, ang: 0, by: -1, x: 0, z: 0, tile: 0 } : map === 3 ? { ph: 0, t: 6, ang: 0, by: -1, x: 0, z: -4.3, tile: 2, door: true } : null; // the boss's door works like the copier: rattles, then blasts this.chairT = 0;
     const n = players.length, teams = players.some(d => d.team >= 0), side = [0, 1].map(t => players.map((d, i) => (d.team === t ? i : -1)).filter(i => i >= 0));
     this.p = players.map((d, i) => {
-      const a = teams ? (d.team ? 0 : Math.PI) + (side[d.team].indexOf(i) - (side[d.team].length - 1) / 2) * 0.62 : (i / n) * TAU + 0.6, x = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7;
+      const a = teams ? (d.team ? 0 : Math.PI) + (side[d.team].indexOf(i) - (side[d.team].length - 1) / 2) * 0.62 : (i / n) * TAU + 0.6, x = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7 + (map === 3 ? 0.9 : 0);
       return {
         i, bot: !!d.bot, team: d.team ?? -1, spray: 0, a: ball(x, FOOT + 0.05, z), b: ball(x, FOOT + LINK + 0.05, z), foot: FOOT, yaw: Math.atan2(-x, -z),
         alive: true, hp: 100, calm: 0, ko: 0, kos: 0, stagger: 0, ground: false, coyote: 0, cd: 0, punch: -1, pn: 0, combo: 0, comboT: 0,
@@ -168,19 +177,20 @@ export class Sim {
     for (const it of this.items) if (it.type === ITEM.chair) { const dx = it.o.x - x, dz = it.o.z - z, d = Math.hypot(dx, dz) || 1e-3; if (d < range && (dx * fx + dz * fz) / d > Math.cos(half)) { it.o.vx += fx * acc * 0.6 * dt; it.o.vz += fz * acc * 0.6 * dt; it.by = by; } }
   }
   stepCopier(dt) { // 0 quiet, 1 rattling, 2 spitting paper
-    const c = this.copier; if (!c || this.tiles[0].s === 2) return; c.t -= dt;
-    if (c.ph === 2) this.jet(0, 0, c.ang, 6.2, 0.42, 40, dt, c.by);
+    const c = this.copier; if (!c) return; if (this.tiles[c.tile].s === 2) { c.ph = 0; return; } c.t -= dt;
+    if (c.ph === 2) c.door ? this.jet(c.x, c.z - 1.2, 0, 10.5, 0.3, 36, dt, -1) : this.jet(0, 0, c.ang, 6.2, 0.42, 40, dt, c.by);
     if (c.t > 0) return;
-    if (c.ph === 0) { const near = this.p.filter(p => p.alive && Math.hypot(p.a.x, p.a.z) < 7), v = near[Math.floor(Math.random() * near.length)]; c.ph = 1; c.t = 1.1; c.by = -1; c.ang = v ? Math.atan2(v.a.x, v.a.z) : Math.random() * TAU; this.emit(EV.warn, 0, 1.5, 0); }
-    else if (c.ph === 1) { c.ph = 2; c.t = 1.5; this.emit(EV.print, Math.sin(c.ang), 1.2, Math.cos(c.ang)); }
+    if (c.ph === 0) { const near = this.p.filter(p => p.alive && Math.hypot(p.a.x, p.a.z) < 7), v = near[Math.floor(Math.random() * near.length)]; c.ph = 1; c.t = 1.1; c.by = -1; c.ang = c.door ? 0 : v ? Math.atan2(v.a.x, v.a.z) : Math.random() * TAU; if (c.door) c.t = 1.5; this.emit(EV.warn, c.x, 1.5, c.z); }
+    else if (c.ph === 1) { c.ph = 2; c.t = 1.5; this.emit(EV.print, c.x + Math.sin(c.ang), c.door ? 2.2 : 1.2, c.z + Math.cos(c.ang)); }
     else { c.ph = 0; c.t = 7 + Math.random() * 4; }
   }
   throwHeld(p) {
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
     if (p.hold >= 0) {
       const v = this.p[p.hold]; this.release(p);
-      for (const q of [v.a, v.b]) { q.vx = fx * 7.5 + p.a.vx * 0.3; q.vy = 4.6; q.vz = fz * 7.5 + p.a.vz * 0.3; }
-      v.stagger = 0.7; v.by = p.i; v.thrown = 0.7; v.thrownBy = p.i;
+      for (const q of [v.a, v.b]) q.vx = q.vy = q.vz = 0;
+      this.knock(v, 12, fx * PUSH, 3.2, fz * PUSH, p.i); if (v.ko <= 0) { v.b.vx += fx * 2.5; v.b.vz += fz * 2.5; } v.stagger = 0.65; v.thrown = 0.7; v.thrownBy = p.i; // a two-handed shove; whoever is behind goes down too
+      this.emit(EV.hit, v.a.x, v.a.y + 0.5, v.a.z);
     } else if (p.item) {
       const it = p.item; this.release(p);
       Object.assign(it.o, { x: p.a.x + fx * 0.7, y: p.a.y + 0.9, z: p.a.z + fz * 0.7, vx: fx * 11, vy: 4, vz: fz * 11 });
@@ -192,7 +202,7 @@ export class Sim {
     const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), cx = p.a.x + fx * 0.6, cz = p.a.z + fz * 0.6;
     let best = null, score = 1.35;
     for (const v of this.p) {
-      if (v === p || !v.alive || v.heldBy >= 0 || v.hold === p.i || this.ally(p.i, v.i)) continue;
+      if (v === p || !v.alive || v.heldBy >= 0 || v.hold === p.i || v.slip > 0 || this.ally(p.i, v.i)) continue;
       const d = Math.hypot(v.a.x - cx, v.a.z - cz) + Math.abs(v.a.y - p.a.y) * 0.5 - (v.ko > 0 ? 0.35 : 0);
       if (d < score) { score = d; best = { v }; }
     }
@@ -203,7 +213,7 @@ export class Sim {
     }
     if (!best) { this.emit(EV.whoosh, p.a.x, p.a.y, p.a.z); return; }
     if (best.v) {
-      this.release(best.v); p.hold = best.v.i; best.v.heldBy = p.i; best.v.escape = 1.5; best.v.dive = 0; best.v.by = p.i;
+      this.release(best.v); p.hold = best.v.i; best.v.heldBy = p.i; best.v.escape = HUGT; best.v.punch = -1; best.v.dive = 0; best.v.by = p.i;
       this.emit(EV.grab, best.v.a.x, best.v.a.y, best.v.a.z);
     } else if (best.it.type === ITEM.chair) this.shove(p, best.it);
     else {
@@ -229,7 +239,7 @@ export class Sim {
     }
     const hx = p.a.x + fx * reach, hz = p.a.z + fz * reach; let push = false;
     for (const c of this.items) if (c.type === ITEM.chair && Math.hypot(c.o.x - hx, c.o.z - hz) < 0.95 && Math.abs(c.o.y - p.a.y) < 1.2) { this.shove(p, c); push = true; }
-    const cp = this.copier; if (cp && cp.ph === 0 && cp.t < 6 && this.tiles[0].s < 2 && Math.hypot(hx, hz) < 1.25) { cp.ph = 1; cp.t = 0.35; cp.ang = p.yaw; cp.by = p.i; this.emit(EV.bonk, hx * 0.8, 1.2, hz * 0.8); push = true; } // thump the copier: it spits out of the far side
+    const cp = this.copier; if (cp && !cp.door && cp.ph === 0 && cp.t < 6 && this.tiles[0].s < 2 && Math.hypot(hx, hz) < 1.25) { cp.ph = 1; cp.t = 0.35; cp.ang = p.yaw; cp.by = p.i; this.emit(EV.bonk, hx * 0.8, 1.2, hz * 0.8); push = true; } // thump the copier: it spits out of the far side
     if (any && wpn >= 0 && --it.uses <= 0) { this.items.splice(this.items.indexOf(it), 1); p.item = null; }
     if (!any && !push) this.emit(EV.whoosh, p.a.x, p.a.y, p.a.z);
   }
@@ -278,7 +288,7 @@ export class Sim {
       const m = Math.hypot(ix, iz); if (m > 1) { ix /= m; iz /= m; }
       const awake = p.ko <= 0, held = p.heldBy >= 0;
       p.cd -= dt; p.diveCd -= dt; p.stagger -= dt; p.coyote -= dt; p.comboT -= dt; p.calm += dt;
-      if (p.thrown > 0) p.thrown -= dt;
+      if (p.thrown > 0) p.thrown -= dt; if (p.slip > 0) p.slip -= dt;
       if (p.comboT <= 0) p.combo = 0;
       if (p.ko > 0) {
         p.ko -= dt * (1 + (hit.some(Boolean) ? 3 : 0));
@@ -288,8 +298,8 @@ export class Sim {
       if (held) {
         const h = this.p[p.heldBy];
         if (awake) {
-          p.escape -= dt + (live && hit.some(Boolean) ? 0.16 : 0);
-          if (p.escape <= 0) { this.release(h); p.a.vy = p.b.vy = 4; h.stagger = 0.35; p.stagger = 0; }
+          const kick = live && hit.some(Boolean); p.escape -= dt + (kick ? 0.16 : 0); p.jolt = kick ? (p.jolt > 0 ? -0.32 : 0.32) : (p.jolt || 0) * Math.exp(-dt * 9); // every press wrenches them one way, then the other
+          if (p.escape <= 0) { this.release(h); const ex = Math.sin(h.yaw), ez = Math.cos(h.yaw); for (const q of [p.a, p.b]) { q.vx = ex * 3; q.vz = ez * 3; q.vy = 1.5; } for (const q of [h.a, h.b]) { q.vx -= ex * 3; q.vz -= ez * 3; } h.stagger = 0.35; p.stagger = 0; p.slip = 1; this.emit(EV.whoosh, p.b.x, p.b.y, p.b.z); }
         }
       }
       if (live && awake && !held) {
@@ -297,8 +307,8 @@ export class Sim {
           const want = Math.atan2(ix, iz); let d = ((want - p.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
           p.yaw += clamp(d, -13 * dt, 13 * dt);
         }
-        if (hit[0] && p.coyote > 0 && p.stagger < 0.15) {
-          p.a.vy = p.b.vy = p.hold >= 0 ? 5 : 6.4; p.coyote = 0; this.emit(EV.jump, p.a.x, p.a.y, p.a.z);
+        if (hit[0] && p.coyote > 0 && p.stagger < 0.15 && p.hold < 0) {
+          p.a.vy = p.b.vy = 6.4; p.coyote = 0; this.emit(EV.jump, p.a.x, p.a.y, p.a.z);
         }
         else if (hit[0] && !p.ground && !p.saved && p.a.y < 0.25 && p.a.y > -3.2) this.rescue(p);
         if (hit[2]) { if (p.hold >= 0 || p.item) this.throwHeld(p); else this.tryGrab(p); }
@@ -323,7 +333,7 @@ export class Sim {
       const a = p.a, b = p.b;
       if (!held) {
         if (awake && p.dive <= 0) {
-          const sp = RUN * (p.hold >= 0 ? 0.68 : 1);
+          const sp = RUN * (p.hold >= 0 ? 0.52 : 1);
           let acc = (p.ground ? 42 * grip : 15) * (p.stagger > 0 ? 0.24 : 1) * dt;
           const dx = ix * sp - a.vx, dz = iz * sp - a.vz, d = Math.hypot(dx, dz);
           if (d > 0) { const k = Math.min(1, acc / d); a.vx += dx * k; a.vz += dz * k; b.vx += dx * k; b.vz += dz * k; }
@@ -348,14 +358,14 @@ export class Sim {
       p.foot += clamp((p.ko > 0 ? FLAT : FOOT) - p.foot, -4 * dt, 2.2 * dt); // sink to the floor when out, stand back up after
       p.ground = false; B.push(p);
     }
-    // carried animals ride above the holder's head
+    // someone being hugged is kept standing, face to face with the hugger
     for (const p of B) {
       if (p.heldBy < 0) continue;
-      const h = this.p[p.heldBy], rx = Math.cos(h.yaw), rz = -Math.sin(h.yaw), wob = p.ko > 0 ? 0 : Math.sin(this.t * 24) * 0.12;
-      const y = h.a.y + 1.85, go = (q, s) => {
-        q.vx = (h.a.x + rx * s - q.x) * 16 + h.a.vx; q.vy = (y + wob * Math.sign(s) - q.y) * 16 + h.a.vy; q.vz = (h.a.z + rz * s - q.z) * 16 + h.a.vz;
+      const h = this.p[p.heldBy]; if (h.a.y < -0.2) { this.release(h); continue; } // over the edge together: let go
+      const fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), wob = p.ko > 0 ? 0 : Math.sin(this.t * 24) * 0.03 + (p.jolt || 0), go = (q, y, w) => {
+        q.vx = (h.a.x + fx * HUG + fz * w - q.x) * 16 + h.a.vx; q.vy = (h.a.y + y - q.y) * 16 + h.a.vy; q.vz = (h.a.z + fz * HUG - fx * w - q.z) * 16 + h.a.vz;
       };
-      go(p.a, -0.55); go(p.b, 0.57);
+      go(p.a, 0, 0); go(p.b, LINK, wob); p.yaw = h.yaw + Math.PI;
     }
     // move, then fix overlaps
     for (const p of B) for (const q of [p.a, p.b]) { q.v0 = q.vy; q.px = q.x; q.py = q.y; q.pz = q.z; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; }
@@ -455,7 +465,7 @@ export class Sim {
       let best = 99, bx = 0, bz = 0;
       for (let k = 0; k < 16; k++) { const an = (k / 16) * TAU, dx = Math.sin(an), dz = Math.cos(an), d = this.edge(a.x, a.z, dx, dz); if (d < best) { best = d; bx = dx; bz = dz; } }
       gx = bx; gz = bz;
-      if (best < 2.6) { gx *= 0.4; gz *= 0.4; if (slow && Math.sin(p.yaw) * bx + Math.cos(p.yaw) * bz > 0.85) tap(2); }
+      const v = this.p[p.hold], face = Math.sin(p.yaw) * bx + Math.cos(p.yaw) * bz; if (best < 3) { gx *= 0.4; gz *= 0.4; } if (slow && face > 0.85 && (best < 3 || (v.ko <= 0 && v.escape < 0.7))) tap(2);
       inp.x = gx; inp.z = gz; return inp;
     }
     if (slow || ai.tgt < 0 || !this.p[ai.tgt].alive) {
@@ -478,7 +488,7 @@ export class Sim {
       if (!ai.it && p.item?.type === ITEM.foam && d < 3.2) { if (slow && face > 0.88 && Math.random() < 0.6) tap(1); if (d < 1.6) { gx *= -0.3; gz *= -0.3; } }
       else if (ai.it) { if (d < 1.1 && slow) { tap(2); ai.it = null; } }
       else if (d < 1.35) {
-        if (slow && face > 0.6) { if ((v.ko > 0 && Math.random() < 0.12) || (Math.random() < 0.03 && !p.item)) { if (!p.item) tap(2); else if (v.ko > 0) tap(2); } else if (Math.random() < 0.5) tap(1); }
+        if (slow && face > 0.6) { if ((v.ko > 0 && Math.random() < 0.18) || (Math.random() < 0.06 && !p.item)) { if (!p.item) tap(2); else if (v.ko > 0) tap(2); } else if (Math.random() < 0.5) tap(1); }
         gx *= 0.35; gz *= 0.35;
       } else {
         if (slow && p.item && p.item.type === ITEM.coffee && d < 6 && face > 0.9) tap(2);
@@ -495,7 +505,7 @@ export class Sim {
       let bx = 0, bz = 0, bd = 1e9;
       for (const t of this.tiles) { if (t.s) continue; let tx = t.x || 0, tz = t.z || 0;
         if (t.k === 'arc') { const mid = (t.a0 + t.a1) / 2, r = (t.r0 + t.r1) / 2; tx = Math.cos(mid) * r; tz = Math.sin(mid) * r; }
-        if (t.k === 'box') tz = clamp(a.z, -3.5, 3.5);
+        if (t.k === 'box' && t.d > 9) tz = clamp(a.z, -3.5, 3.5);
         const d = Math.hypot(tx - a.x, tz - a.z) + Math.hypot(tx, tz) * 0.7; if (d < bd) { bd = d; bx = tx; bz = tz; } }
       const d = Math.hypot(bx - a.x, bz - a.z) || 1; gx = (bx - a.x) / d; gz = (bz - a.z) / d;
       if (!this.solid(a.x, a.z) && slow && (a.y > 0.3 || Math.random() < 0.55)) tap(0);
@@ -509,7 +519,7 @@ export class Sim {
       t: r(this.t), pre: r(Math.max(0, this.pre)), m: this.map, tl: this.tiles.map(t => t.s).join(''),
       p: this.p.map(p => [r(p.a.x), r(p.a.y), r(p.a.z), r(p.b.x), r(p.b.y), r(p.b.z), Math.round((((p.yaw % TAU) + TAU) % TAU) * 100),
         (p.alive ? F.alive : 0) | (p.ko > 0 ? F.ko : 0) | (p.ground ? F.ground : 0) | (p.hold >= 0 ? F.carry : 0) | (p.heldBy >= 0 ? F.held : 0) | (p.dive > 0 ? F.dive : 0) | (p.item ? F.item : 0) | (p.stagger > 0 ? F.stagger : 0) | (p.spray > 0 ? F.spray : 0),
-        Math.round(p.hp), p.pn]),
+        Math.round(p.hp), p.pn, p.heldBy >= 0 && p.ko <= 0 ? Math.round(clamp(1 - p.escape / HUGT, 0, 1) * 100) : 0]),
       i: this.items.map(it => [it.type, r(it.o.x), r(it.o.y), r(it.o.z), Math.round(it.yaw * 100), it.holder, it.fuse < 0 ? -1 : r(it.fuse)]),
       e: this.ev.slice(), x: this.copier ? [this.copier.ph, Math.round((((this.copier.ang % TAU) + TAU) % TAU) * 100)] : [0, 0],
     };

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Work War</title>
 <meta name="claude:search" content="Work War: a 3D stress-relief party brawler with cute chibi anime office workers. Make your own big-headed chibi colleague, then punch, grab, throw and headbutt colleagues off a high-rise office, a window-cleaning gondola or a wet floor, with keyboards, binders and boiling coffee. Play against bots, with friends on one keyboard or gamepads, or online with a four-letter room code. On phones it plays in landscape with a thumb stick on the left and action buttons on the right. Every player designs their own character: skin, build, hair, eyes, brows, mouth, top, bottoms, shoes, hats, glasses and boxing gloves. Similar in spirit to Party Animals and Gang Beasts.">
-<meta name="description" content="Work War เกมปาร์ตี้ตีกันในที่ทำงาน สร้างตัวละครหัวโตของตัวเอง แล้วชวนเพื่อนมาต่อย จับ ทุ่ม เล่นในเบราว์เซอร์ได้เลย">
+<meta name="description" content="Work War เกมปาร์ตี้ตีกันในที่ทำงาน สร้างตัวละครหัวโตของตัวเอง แล้วชวนเพื่อนมาต่อย กอด ผลัก เล่นในเบราว์เซอร์ได้เลย">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#2b1a2e"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Work War"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:title" content="Work War"><meta property="og:description" content="สร้างตัวละครหัวโต แล้วชวนเพื่อนร่วมงานมาตีกัน เล่นในเบราว์เซอร์ได้เลย"><meta property="og:type" content="website"><meta property="og:url" content="https://shinepuen-stack.github.io/work-war/"><meta property="og:image" content="https://shinepuen-stack.github.io/work-war/share.jpg"><meta name="twitter:card" content="summary_large_image">
@@ -38,6 +38,7 @@ input{width:100%;min-height:46px;padding:8px 14px;border:2.5px solid var(--ink);
 #tabs{display:flex;gap:6px;flex-wrap:wrap}#tabs:empty{display:none}.tab{padding:6px 12px;border-radius:12px;border:2.5px solid var(--c,var(--ink));font-size:14px}.tab[aria-pressed=true]{background:var(--c);color:#fff;font-weight:600}
 #maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.seg{border-radius:12px;background:#e6f1fb;font-size:15px}.seg[aria-pressed=true]{background:var(--ink);color:#fff}
 .step{display:flex;align-items:center;gap:6px;margin-left:auto}.step button{width:44px;border-radius:12px;background:#e6f1fb;font-size:22px}.step output{width:28px;text-align:center;font-size:20px;font-weight:600}
+#free{position:absolute;left:50%;bottom:16%;translate:-50% 0;width:min(300px,38vw);padding:8px 12px 10px;background:var(--paper);border:3px solid var(--ink);border-radius:16px;text-align:center;font-size:16px;pointer-events:none;animation:shk .22s linear infinite}#free[hidden]{display:none}#free div{height:12px;margin-top:6px;border:2.5px solid var(--ink);border-radius:9px;overflow:hidden;background:#fff}#freeBar{display:block;height:100%;width:0;background:#22b573}@keyframes shk{50%{rotate:1.2deg}}@media(prefers-reduced-motion:reduce){#free{animation:none}}
 #modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px}#modes .seg{padding:6px 4px}#sides{display:grid;grid-template-columns:1fr 1fr;gap:6px}#sides .seg{border:2.5px solid var(--c)}#sides .seg[aria-pressed=true]{background:var(--c)}#sideBox{gap:6px}#tnames{display:grid;grid-template-columns:1fr 1fr;gap:6px}#tnames input{min-width:0;width:100%;border-color:var(--c)}#tnames[hidden]{display:none}#sides .seg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#teamNote{font-size:15px}
 #code{text-transform:uppercase;width:104px;padding:8px 10px}#note{font-size:15px;color:#b3123f}#note:empty{display:none}
 #roomcode{font-size:56px;line-height:1.05;font-weight:700;letter-spacing:.1em;color:var(--pink);-webkit-user-select:text;user-select:text}
@@ -80,7 +81,7 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
 <button class="btn" id="mzoom" type="button" hidden>ซูมหน้า</button>
 <main id="panel" hidden>
   <div id="menuOnly">
-    <div><h1>Work War</h1><p class="lead">งานเยอะใช่ไหม มาต่อย จับ ทุ่มเพื่อนร่วมงานให้ตกตึก คนสุดท้ายที่เหลือชนะ</p></div>
+    <div><h1>Work War</h1><p class="lead">งานเยอะใช่ไหม มาต่อย กอด ผลักเพื่อนร่วมงานให้ตกตึก คนสุดท้ายที่เหลือชนะ</p></div>
     <button class="btn main" id="play" type="button">เล่นเลย</button>
     <form class="row" id="joinf"><button class="btn sun f" id="host" type="button">สร้างห้องออนไลน์</button><input id="code" maxlength="4" placeholder="รหัสห้อง" autocomplete="off" autocapitalize="characters" aria-label="รหัสห้อง 4 ตัว"><button class="btn" type="submit">เข้าห้อง</button></form>
     <p id="note" role="status"></p>
@@ -107,7 +108,7 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
   </div>
   <div id="menuTail" class="grp">
     <button class="btn" id="add2" type="button">เพิ่มเพื่อนเครื่องนี้ (คีย์บอร์ดฝั่งขวา)</button>
-    <details><summary>วิธีเล่น</summary><dl><dt></dt><dt>P1</dt><dt>P2</dt><dt>เดิน</dt><dd>WASD</dd><dd>ลูกศร</dd><dt>โดด</dt><dd>Space</dd><dd>Shift ขวา</dd><dt>ต่อย</dt><dd>คลิกซ้าย, F หรือ J</dd><dd>,</dd><dt>จับ / ทุ่ม</dt><dd>คลิกขวา, G หรือ K</dd><dd>.</dd><dt>พุ่งโขก</dt><dd>คลิกกลาง, H หรือ L</dd><dd>/</dd></dl><p style="margin-top:8px">บนมือถือ: แตะค้างฝั่งซ้ายแล้วลากเพื่อเดิน ปุ่มต่อย โดด จับ และโขกอยู่ฝั่งขวา</p><p style="margin-top:8px">ต่อยจนสลบ แล้วจับทุ่มลงไป ถ้าโดนจับหรือสลบให้กดปุ่มรัวๆ จะหลุดเร็วขึ้น กำลังร่วงให้กดโดดเพื่อตะกายกลับ เก็บคีย์บอร์ดกับแฟ้มมาฟาดได้ ส่วนแก้วกาแฟหยิบแล้วรีบขว้างก่อนเดือด ถังดับเพลิงหยิบแล้วกดต่อยเพื่อพ่นคนปลิว เก้าอี้ล้อเลื่อนต่อยหรือกดจับให้ไถลไปชนคนอื่น ต่อยเครื่องปรินต์กลางออฟฟิศให้พ่นกระดาษไปอีกฝั่ง ชนะ 3 ยกเป็นพนักงานดีเด่น มีจอยก็ต่อแล้วกดปุ่ม A เพื่อเข้าร่วม</p><p style="margin-top:8px">หุ่นต้นแบบ: <a href="https://sketchfab.com/3d-models/chibi-base-5ba90c7f776242eba846df58c50bb3cd">"Chibi Base" โดย carlin.chu</a> สัญญาอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a> เพิ่มกระดูก ใบหน้า ผม และชุดสำหรับเกมนี้ ท่าทางแปลงมาจาก Mixamo</p></details>
+    <details><summary>วิธีเล่น</summary><dl><dt></dt><dt>P1</dt><dt>P2</dt><dt>เดิน</dt><dd>WASD</dd><dd>ลูกศร</dd><dt>โดด</dt><dd>Space</dd><dd>Shift ขวา</dd><dt>ต่อย</dt><dd>คลิกซ้าย, F หรือ J</dd><dd>,</dd><dt>กอด / ผลัก</dt><dd>คลิกขวา, G หรือ K</dd><dd>.</dd><dt>พุ่งโขก</dt><dd>คลิกกลาง, H หรือ L</dd><dd>/</dd></dl><p style="margin-top:8px">บนมือถือ: แตะค้างฝั่งซ้ายแล้วลากเพื่อเดิน ปุ่มต่อย โดด กอด และโขกอยู่ฝั่งขวา</p><p style="margin-top:8px">เข้าไปกอดเพื่อล็อกไม่ให้ขยับ แล้วกดปุ่มเดิมอีกทีเพื่อผลักให้กระเด็น ปุ่มนี้ใช้หยิบและขว้างของด้วย ถ้าโดนกอดหรือสลบให้กดปุ่มรัวๆ จะหลุดเร็วขึ้น กำลังร่วงให้กดโดดเพื่อตะกายกลับ เก็บคีย์บอร์ดกับแฟ้มมาฟาดได้ ส่วนแก้วกาแฟหยิบแล้วรีบขว้างก่อนเดือด ถังดับเพลิงหยิบแล้วกดต่อยเพื่อพ่นคนปลิว เก้าอี้ล้อเลื่อนต่อยหรือกดกอดให้ไถลไปชนคนอื่น ต่อยเครื่องปรินต์กลางออฟฟิศให้พ่นกระดาษไปอีกฝั่ง ชนะ 3 ยกเป็นพนักงานดีเด่น มีจอยก็ต่อแล้วกดปุ่ม A เพื่อเข้าร่วม</p><p style="margin-top:8px">หุ่นต้นแบบ: <a href="https://sketchfab.com/3d-models/chibi-base-5ba90c7f776242eba846df58c50bb3cd">"Chibi Base" โดย carlin.chu</a> สัญญาอนุญาต <a href="https://creativecommons.org/licenses/by/4.0/">CC BY</a> เพิ่มกระดูก ใบหน้า ผม และชุดสำหรับเกมนี้ ท่าทางแปลงมาจาก Mixamo</p></details>
   </div>
   <div id="lobbyOnly" hidden>
     <div><h2>รหัสห้อง</h2><div id="roomcode"></div></div>
@@ -120,16 +121,17 @@ claude-share{--claude-color:#2b1a2e;--claude-background:#fff;--claude-radius:14p
   <div id="tags"></div><div id="words"></div><div id="cards"></div>
   <div id="top"><button class="btn" id="snd" type="button"></button><button class="btn" id="exit" type="button">ออก</button></div>
   <div id="mid" aria-live="polite"><div id="big"></div><div id="sub"></div></div>
-  <div id="keys" hidden><div>WASD เดิน · Space โดด · คลิกซ้าย ต่อย · คลิกขวา จับ/ทุ่ม · คลิกกลาง โขก</div><div id="keys2">P2: ลูกศรเดิน · Shift ขวา โดด · , ต่อย · . จับ/ทุ่ม · / พุ่งโขก</div></div>
+  <div id="free" hidden><b>โดนกอดอยู่! กดปุ่มรัวๆ ให้หลุด</b><div><i id="freeBar"></i></div></div>
+  <div id="keys" hidden><div>WASD เดิน · Space โดด · คลิกซ้าย ต่อย · คลิกขวา กอด/ผลัก · คลิกกลาง โขก</div><div id="keys2">P2: ลูกศรเดิน · Shift ขวา โดด · , ต่อย · . กอด/ผลัก · / พุ่งโขก</div></div>
   <div id="over" hidden><div id="champ"></div><p id="overNote"></p><div class="row"><button class="btn main" id="again" type="button">เล่นอีกครั้ง</button><button class="btn" id="home" type="button">กลับเมนู</button></div></div>
 </div>
-<div id="pads" hidden><div id="zone"></div><div id="stick"><div id="knob"></div></div><div id="acts"><button type="button" data-k="0">โดด</button><button type="button" data-k="1">ต่อย</button><button type="button" data-k="2">จับ</button><button type="button" data-k="3">โขก</button></div></div>
+<div id="pads" hidden><div id="zone"></div><div id="stick"><div id="knob"></div></div><div id="acts"><button type="button" data-k="0">โดด</button><button type="button" data-k="1">ต่อย</button><button type="button" data-k="2">กอด</button><button type="button" data-k="3">โขก</button></div></div>
 <div id="turn"><i></i><h2>หมุนมือถือเป็นแนวนอน</h2><p>เล่นแนวนอนเห็นสนามเต็มจอ<br>ถ้าหน้าจอไม่หมุน ให้ปิดล็อกการหมุนจอก่อน</p><button class="btn" id="tall" type="button">เล่นแนวตั้งไปก่อน</button></div>
 <div id="err" role="status"></div>
 <div id="quit" hidden role="dialog" aria-label="ออกจากเกม"><div><h2>ออกจากเกมนี้เลยไหม</h2><p>คะแนนของแมตช์นี้จะหายไป</p><div class="row"><button class="btn sun f" id="stay" type="button">เล่นต่อ</button><button class="btn f" id="leave" type="button">ออก</button></div></div></div>
 <script>addEventListener('error',e=>{const l=document.getElementById('load');if(!l.hidden)l.textContent='เปิดเกมไม่สำเร็จ ลองรีเฟรชหน้านี้ หรือใช้เบราว์เซอร์รุ่นใหม่'},true)</script>
 <div id="ver"></div>
-<script>{const V='11';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
-<script type="module" src="main.js?v=11"></script>
+<script>{const V='12';document.getElementById('ver').textContent='รุ่น '+V;if(V!=='dev')fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{if(String(j.v)!==V&&!location.search.includes('v='+j.v)&&!document.body.classList.contains('ingame'))location.replace(location.pathname+'?v='+j.v+location.hash)}).catch(()=>{})}</script>
+<script type="module" src="main.js?v=12"></script>
 </body>
 </html>

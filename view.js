@@ -1,6 +1,6 @@
 // Draws a snapshot: arenas, sea, sky, items, sparks, camera.
-import { THREE, Chibi, MOODS, look, Paint, toon, sph, LINK } from './chars.js?v=11';
-import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=11';
+import { THREE, Chibi, MOODS, look, encode, Paint, toon, sph, LINK } from './chars.js?v=12';
+import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=12';
 
 export const COLORS = ['#ff4d6d', '#2f8bff', '#ffc21a', '#22b573', '#a259ff', '#ff8a1f'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = sph(1, 18, 14);
@@ -10,6 +10,7 @@ const THEME = [
   { top: '#3f9bf5', mid: '#a9dcff', low: '#fff6e0', sea: 0xf4efe2, sun: 0xfff6e0, hemi: [0xffffff, 0xcfd9e8] },
   { top: '#ff7a5c', mid: '#ffc48a', low: '#fff0c9', sea: 0xffe9cf, sun: 0xffe2b8, hemi: [0xfff3e4, 0xe0a890] },
   { top: '#10133d', mid: '#3a3f8f', low: '#e58bb0', sea: 0x8f98cf, sun: 0xdfe6ff, hemi: [0xd5dcff, 0x6a70b8] },
+  { top: '#4c7fd0', mid: '#c4dcf5', low: '#fff1dc', sea: 0xeadfca, sun: 0xfff0d6, hemi: [0xfffaf0, 0xd8c3a8] },
 ];
 
 function slab(tile, y0, h, inset = 0) { // a tile's outline pushed up into a solid
@@ -86,15 +87,21 @@ export class View {
         for (const z of [-4.95, 4.95]) for (let k = 0; k < 3; k++) P.add(BOX, k % 2 ? 0x2b2f42 : 0xffc21a, t.x + (k - 1) * 0.42, 0.004, z, 0.43, 0.012, 0.5);
         for (let k = 0; k < 9; k++) P.add(BOX, 0x9aa4ba, t.x, 0.003, -3.8 + k * 0.95, 0.75, 0.012, 0.07); for (const z of [-3.6, 0, 3.6]) P.add(BOX, z ? 0xff7a3d : 0x3d4358, t.x, -0.48, z, 1.3, 0.42, 0.5);
         const pm = P.mesh(false); pm.receiveShadow = true; g.add(pm);
+      } else if (m === 3) { // marble hall with a red runner up to the boss's door
+        tops = [add(slab(t, -0.24, 0.24), (Math.round(t.x / 2.8) + Math.round(t.z / 2.6 + 1.5)) % 2 ? 0xe4d3b4 : 0xf4e9d4)]; add(slab(t, -0.95, 0.71, 0.1), 0xa08a78); add(slab(t, -1.15, 0.2, 0.03), 0x6f5b52); const P = new Paint();
+        if (!t.x) { P.add(BOX, 0xc8323c, 0, 0.004, t.z, 1.7, 0.012, t.d - 0.07); for (const s of [-1, 1]) P.add(BOX, 0xf0c04a, 0.76 * s, 0.006, t.z, 0.07, 0.014, t.d - 0.07); } else paper(P, t.x + (R() - 0.5) * 1.8, t.z + (R() - 0.5) * 1.6);
+        const pm = P.mesh(false); pm.castShadow = false; pm.receiveShadow = true; g.add(pm);
       } else { // freshly mopped tiles
         tops = [add(slab(t, -0.3, 0.3), [0xf3f6ff, 0x9fd9e8, 0xd8e4fb][i % 3])]; add(slab(t, -1.0, 0.7, 0.08), 0x8087ad); const P = new Paint();
         for (let k = 0; k < 2; k++) P.add(S, 0xffffff, t.x + (R() - 0.5) * 1.5, 0.002, t.z + (R() - 0.5) * 1.5, 0.2 + R() * 0.28, 0.008, 0.1 + R() * 0.12, 0, 0.6, 0); const pm = P.mesh(false); pm.castShadow = false; g.add(pm);
       }
       this.arena.add(g); return { g, s: 0, v: 0, tops, w: 0 };
     });
+    this.doors = null; for (const q of this.staff || []) q.root.visible = false;
     buildProps(m).forEach((p, i) => {
-      const P = new Paint();
-      if (m === 0 && i === 0) { // photocopier, jammed
+      if (m === 3 && !p.v) return; const P = new Paint();
+      if (m === 3) this.hall(P, p.v);
+      else if (m === 0 && i === 0) { // photocopier, jammed
         P.add(BOX, 0xe8ecf4, 0, 0.55, 0, 1.45, 1.1, 1.25); P.add(BOX, 0x4a5170, 0, 1.18, -0.05, 1.5, 0.16, 1.2); P.add(BOX, 0xf7f9ff, -0.1, 1.33, -0.1, 1.2, 0.16, 1.05); P.add(BOX, 0x2f8bff, 0.5, 1.3, 0.48, 0.36, 0.06, 0.24, 0.4); P.add(S, 0xff4d4d, 0.2, 1.31, 0.5, 0.05);
         for (const y of [0.25, 0.55]) { P.add(BOX, 0xc5ccdb, 0, y, 0.64, 1.25, 0.24, 0.04); P.add(BOX, 0x4a5170, 0, y + 0.04, 0.67, 0.3, 0.04, 0.03); } for (let k = 0; k < 4; k++) P.add(BOX, 0xffffff, 0.86 + k * 0.03, 0.78 + k * 0.03, (k - 1.5) * 0.06, 0.5, 0.012, 0.6, 0, 0.1 * k, -0.35 + k * 0.1);
       } else if (m === 0 && i === 1) { P.add(CYL(0.42, 0.42, 0.85), 0xf4f7ff, 0, 0.43, 0); P.add(CYL(0.36, 0.4, 0.7), 0x7cc8ff, 0, 1.25, 0); P.add(CYL(0.39, 0.39, 0.08), 0xa9dcff, 0, 1.3, 0); P.add(BOX, 0x4a5170, 0, 0.6, 0.4, 0.4, 0.2, 0.1); P.add(BOX, 0x2f8bff, -0.09, 0.66, 0.47, 0.07, 0.09, 0.07); P.add(BOX, 0xff4d4d, 0.09, 0.66, 0.47, 0.07, 0.09, 0.07); }
@@ -102,11 +109,11 @@ export class View {
       else if (m === 1 && i === 0) { P.add(CYL(0.07, 0.07, 14, 10), 0x3d4358, 0, 7, 0); P.add(CYL(0.24, 0.32, 0.9), 0xffc21a, 0, 0.45, 0); P.add(CYL(0.33, 0.36, 0.16), 0x2b2f42, 0, 0.08, 0); P.add(CYL(0.25, 0.27, 0.12), 0x2b2f42, 0, 0.62, 0); P.add(new THREE.TorusGeometry(0.17, 0.06, 10, 22), 0x9aa4ba, 0, 1.05, 0); }
       else if (m === 1) { P.add(CYL(p.r, p.r * 0.78, p.h * 0.85), i === 1 ? 0x2f8bff : 0xff4d6d, 0, p.h * 0.43, 0); P.add(CYL(p.r * 1.06, p.r * 1.06, 0.1), 0xffffff, 0, p.h * 0.85, 0); for (let k = 0; k < 9; k++) P.add(S, 0xffffff, Math.cos(k * 2.4) * p.r * 0.55, p.h * 0.93, Math.sin(k * 2.4) * p.r * 0.55, 0.16 + (k % 3) * 0.06); }
       else { P.add(CYL(0.86, 0.78, 0.16), 0xffc21a, 0, 0.08, 0); for (const s of [-1, 1]) { P.add(BOX, 0xffc21a, 0, 0.82, 0.3 * s, 1.1, 1.55, 0.08, -0.32 * s); P.add(new THREE.ConeGeometry(0.33, 0.55, 3), 0x2b2f42, 0, 0.98, 0.31 * s, 1, 1, 0.12, -0.32 * s); P.add(BOX, 0xffc21a, 0, 0.96, 0.35 * s, 0.06, 0.24, 0.06, -0.32 * s); P.add(BOX, 0x2b2f42, 0, 0.45, 0.47 * s, 0.75, 0.09, 0.05, -0.32 * s); } P.add(CYL(0.09, 0.09, 1.0), 0x2b2f42, 0, 1.58, 0, 1, 1, 1, 0, 0, Math.PI / 2); }
-      const o = P.mesh(); o.receiveShadow = true; o.position.set(p.x, 0, p.z); if (!i) this.copier = m === 0 ? o : null; const ti = this.tileAt(m, p); (ti >= 0 ? this.tiles[ti].g : this.arena).add(o);
+      const o = P.mesh(); o.receiveShadow = true; o.position.set(p.x, 0, p.z); if (!i) this.copier = m === 0 ? o : null; const ti = this.tileAt(m, p); (ti >= 0 ? this.tiles[ti].g : this.arena).add(o); if (p.v === 'door') this.hang(o, ti);
     });
     const F1 = new Paint(), F2 = new Paint();
     const cloud = (x, y, z, s, c) => { for (const [a, b, r] of [[0, 0, 1], [1.1, -0.15, 0.75], [-1.1, -0.2, 0.7], [0.45, 0.45, 0.7], [-0.5, 0.35, 0.65], [1.9, -0.35, 0.45]]) F1.add(S, c, x + a * s, y + b * s, z, r * s, r * s * 0.85, r * s * 0.8); };
-    if (m < 2) for (let i = 0; i < 11; i++) { const a = -2.75 + i * 0.235; cloud(Math.cos(a) * 62, 1 + R() * 13, Math.sin(a) * 62, 3 + R() * 3, m ? 0xffe6cf : 0xffffff); }
+    if (m !== 2) for (let i = 0; i < 11; i++) { const a = -2.75 + i * 0.235; cloud(Math.cos(a) * 62, 1 + R() * 13, Math.sin(a) * 62, 3 + R() * 3, m === 1 ? 0xffe6cf : 0xffffff); }
     for (let i = 0; i < 9; i++) { const a = -2.8 + i * 0.31 + R() * 0.1, d = 27 + R() * 16, x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.9 + R() * 0.9;
       if (m === 0) { // giant desk clutter sinking in the paperwork
         if (i % 3 === 0) { const c = [0xffc21a, 0xff4d6d, 0x51b84b][i / 3]; F2.add(CYL(0.7 * s, 0.7 * s, 9 * s, 6), c, x, -4 + 3 * s, z, 1, 1, 1, 0.12, 0, 0.16); F2.add(CYL(0.72 * s, 0.72 * s, 0.8 * s, 14), 0xc5ccdb, x - 0.72 * s, -4 + 7.4 * s, z + 0.5 * s, 1, 1, 1, 0.12, 0, 0.16); F2.add(CYL(0.66 * s, 0.68 * s, 0.9 * s, 14), 0xff9db5, x - 0.85 * s, -4 + 8.2 * s, z + 0.6 * s, 1, 1, 1, 0.12, 0, 0.16); }
@@ -114,14 +121,32 @@ export class View {
         else for (let k = 0; k < 6; k++) F2.add(BOX, [0xff4d6d, 0xffffff, 0x51b84b, 0xffc21a, 0xffffff, 0x2f8bff][k], x + (R() - 0.5) * 0.5, -4 + k * 0.85 * s, z, 4.4 * s, 0.78 * s, 3.2 * s, 0, (R() - 0.5) * 0.4, 0); }
       }
     if (m > 0) for (let i = 0; i < 22; i++) { // office towers
-      const a = -3.0 + i * 0.137, d = 30 + (i % 3) * 13 + R() * 5, x = Math.cos(a) * d, z = Math.sin(a) * d, w = 5 + R() * 3, h = 10 + R() * 17, ry = -a - Math.PI / 2 + (R() - 0.5) * 0.4, c = (m === 1 ? [0xc96f6a, 0xe08d6d, 0x9c5a78] : [0x272c66, 0x343a80, 0x1f2354])[i % 3];
+      const a = -3.0 + i * 0.137, d = 30 + (i % 3) * 13 + R() * 5, x = Math.cos(a) * d, z = Math.sin(a) * d, w = 5 + R() * 3, h = 10 + R() * 17, ry = -a - Math.PI / 2 + (R() - 0.5) * 0.4, c = (m === 1 ? [0xc96f6a, 0xe08d6d, 0x9c5a78] : m === 3 ? [0x9db9d6, 0xc7d3df, 0x86a5c8] : [0x272c66, 0x343a80, 0x1f2354])[i % 3];
       F2.add(BOX, c, x, h / 2 - 9, z, w, h, w, 0, ry, 0); F2.add(BOX, c, x, h - 8.4, z, w * 0.5, 1.6, w * 0.5, 0, ry, 0); const fx = Math.sin(ry), fz = Math.cos(ry);
-      for (let y = 1; y < h - 10; y += 1.7) for (let k = -2; k <= 2; k++) { if (R() < (m === 1 ? 0.25 : 0.42)) continue; const o = (k * w) / 5.6; F2.add(BOX, m === 1 ? 0xffe0a8 : R() < 0.2 ? 0x8fe3ff : 0xffd76b, x + fx * w * 0.5 + fz * o, y - 1.5, z + fz * w * 0.5 - fx * o, w / 8, 0.85, 0.12, 0, ry, 0); }
+      for (let y = 1; y < h - 10; y += 1.7) for (let k = -2; k <= 2; k++) { if (R() < (m === 1 ? 0.25 : 0.42)) continue; const o = (k * w) / 5.6; F2.add(BOX, m === 1 ? 0xffe0a8 : m === 3 ? 0xeaf6ff : R() < 0.2 ? 0x8fe3ff : 0xffd76b, x + fx * w * 0.5 + fz * o, y - 1.5, z + fz * w * 0.5 - fx * o, w / 8, 0.85, 0.12, 0, ry, 0); }
     }
     for (const P of [F1, F2]) if (P.p.length) { const o = P.mesh(false); o.castShadow = false; this.far.add(o); }
     this.wasTl = '';
   }
-  tileAt(m, p) { const T = buildTiles(m); let b = -1, bd = 1e9; T.forEach((t, i) => { let x = t.x || 0, z = t.z || 0; if (t.k === 'arc') { const a = Math.atan2(p.z, p.x), A = (a + Math.PI * 2) % (Math.PI * 2), r = Math.hypot(p.x, p.z); if (A >= t.a0 && A <= t.a1 && r > t.r0) { b = i; bd = -1; } return; } if (t.k === 'disc') { if (Math.hypot(p.x, p.z) < t.r && bd > 0) { b = i; bd = 0; } return; } if (t.k === 'box') z = p.z; const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; b = i; } }); return b; }
+  hall(P, v) { // furniture outside the boss's room
+    if (v === 'door') { const w = 0x8a4b32, d = 0x6b3626; P.add(BOX, d, 0, 2.62, 0, 2.3, 0.2, 0.34); for (const s of [-1, 1]) { P.add(BOX, d, 1.05 * s, 1.3, 0, 0.18, 2.6, 0.34); P.add(BOX, 0xf3e6cf, 1.85 * s, 1.3, -0.02, 1.45, 2.6, 0.24); P.add(BOX, w, 1.85 * s, 0.45, 0.02, 1.45, 0.9, 0.24); P.add(BOX, d, 1.85 * s, 0.93, 0.03, 1.47, 0.07, 0.28); P.add(BOX, d, 1.85 * s, 2.62, 0, 1.5, 0.12, 0.32); P.add(BOX, 0xf0c04a, 1.85 * s, 1.75, 0.11, 0.8, 0.9, 0.04); P.add(BOX, s > 0 ? 0x7cc8ff : 0xffb3a0, 1.85 * s, 1.75, 0.13, 0.68, 0.78, 0.04); P.add(BOX, s > 0 ? 0x2fa36b : 0xe5383b, 1.78 * s, 1.55, 0.15, 0.4, 0.3, 0.03, 0, 0, 0.5); } P.add(BOX, 0x3a2430, 0, 1.3, -0.16, 1.95, 2.6, 0.03); }
+    else if (v === 'desk') { const w = 0x9a5a3a, d = 0x7a4430; P.add(BOX, w, 0, 0.88, 0, 3.0, 0.12, 1.15); P.add(BOX, d, 0, 0.43, 0.38, 2.8, 0.84, 0.1); P.add(BOX, 0xf0c04a, 0, 0.72, 0.44, 2.6, 0.04, 0.02); for (const s of [-1, 1]) P.add(BOX, d, 1.3 * s, 0.43, 0, 0.2, 0.86, 0.95);
+      P.add(BOX, 0x2b2f42, -0.85, 1.32, -0.05, 0.82, 0.52, 0.06, 0, 0.35, 0); P.add(CYL(0.05, 0.05, 0.25), 0x9aa4ba, -0.85, 1.05, -0.05); P.add(BOX, 0xe5383b, 0.95, 0.99, 0.12, 0.36, 0.12, 0.28); P.add(BOX, 0xc02a30, 0.95, 1.1, 0.12, 0.46, 0.08, 0.1, 0, 0.2, 0); // phone that never stops ringing
+      for (let k = 0; k < 7; k++) P.add(BOX, [0xffffff, 0xfff3a6, 0xffffff, 0x7cc8ff][k % 4], 0.42 + (k % 2) * 0.03, 0.97 + k * 0.045, -0.05, 0.42, 0.04, 0.54, 0, k * 0.17 - 0.4, 0); P.add(BOX, 0xf0c04a, 0, 1.0, 0.42, 0.62, 0.13, 0.05, -0.3); P.add(CYL(0.08, 0.06, 0.2), 0xffffff, -0.25, 1.04, 0.2); for (const [x, c] of [[-0.06, 0xff8fb4], [0.06, 0xffc21a], [0, 0xff4d6d]]) P.add(S, c, -0.25 + x, 1.26 + Math.abs(x), 0.2, 0.08); }
+    else if (v === 'sofa') { const c = 0x2f8f83, d = 0x24736a; P.add(BOX, d, 0.55, 0.2, 0, 2.3, 0.3, 0.95); P.add(BOX, d, 0.55, 0.68, -0.42, 2.3, 0.85, 0.24); for (const s of [-1, 1]) { P.add(BOX, d, 0.55 + 1.2 * s, 0.42, 0, 0.24, 0.62, 1.0); P.add(BOX, c, 0.55 + 0.53 * s, 0.44, 0.06, 1.0, 0.24, 0.8); P.add(BOX, c, 0.55 + 0.53 * s, 0.8, -0.28, 0.98, 0.5, 0.16, -0.12); } P.add(BOX, 0xffc21a, 0.05, 0.75, -0.05, 0.42, 0.4, 0.14, -0.3, 0.2, 0.2); }
+    else { P.add(CYL(0.4, 0.3, 0.6), 0xffffff, 0, 0.3, 0); P.add(CYL(0.41, 0.41, 0.07), 0xf0c04a, 0, 0.57, 0); P.add(CYL(0.36, 0.36, 0.04), 0x5b3a2a, 0, 0.6, 0); for (let k = 0; k < 10; k++) { const a = k * 2.4, l = 0.55 + (k % 3) * 0.2; P.add(S, k % 2 ? 0x2f9e58 : 0x51b84b, Math.cos(a) * 0.26, 0.75 + l * 0.6, Math.sin(a) * 0.26, 0.13, l * 0.75, 0.05, Math.sin(a) * 0.5, -a, -Math.cos(a) * 0.5); } }
+  }
+  hang(o, ti) { // the two door leaves, the sign, and the people who work here
+    this.doors = [-1, 1].map(s => { const h = new THREE.Group(), P = new Paint(); P.add(BOX, 0xb5673f, -0.48 * s, 1.26, 0, 0.94, 2.5, 0.1); for (const y of [0.7, 1.75]) { P.add(BOX, 0x8f4c2e, -0.48 * s, y, 0.045, 0.64, 0.85, 0.04); P.add(BOX, 0xc27a50, -0.48 * s, y, 0.06, 0.5, 0.7, 0.03); } P.add(S, 0xf0c04a, -0.84 * s, 1.2, 0.12, 0.07); h.add(P.mesh()); h.position.set(0.96 * s, 0, 0.1); o.add(h); return h; });
+    if (!this.sign) { const c = document.createElement('canvas'); c.width = 512; c.height = 112; const x = c.getContext('2d'); x.fillStyle = '#f0c04a'; x.fillRect(0, 0, 512, 112); x.fillStyle = '#3a2430'; x.fillRect(8, 8, 496, 96); x.fillStyle = '#ffe9a8'; x.font = '700 62px ' + getComputedStyle(document.body).fontFamily; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ห้องผู้อำนวยการ', 256, 58); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.sign = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.42), new THREE.MeshBasicMaterial({ map: t })); }
+    this.sign.position.set(0, 2.95, 0.12); o.add(this.sign); const P = new Paint(); P.add(BOX, 0x3a2430, 0, 2.95, 0.07, 2.0, 0.5, 0.08); o.add(P.mesh());
+    if (!this.staff) { this.staff = [new Chibi(encode([1, 2, 3, 2, 0, 2, 0, 0, 0, 1, 10, 2, 1, 3, 1, 0, 2, 1, 0])), new Chibi(5)]; for (const q of this.staff) this.world.add(q.root); } this.staffTile = [ti + 1, ti];
+  }
+  work(cp, dt, t) { // the secretary greets, then panics; the boss shows up when the door flies open
+    if (!this.doors) return; this.open = (this.open || 0) + ((cp === 2 ? 1 : 0) - (this.open || 0)) * (1 - Math.exp(-dt * (cp === 2 ? 22 : 5))); const shake = cp === 1 ? Math.sin(t * 50) * 0.05 : 0; this.doors.forEach((h, k) => { h.rotation.y = (k ? 1 : -1) * (this.open * 1.75 + Math.abs(shake)); });
+    this.staff.forEach((q, k) => { const g = this.tiles[this.staffTile[k]].g, y = g.position.y; q.root.visible = y > -6 && g.visible && (k === 0 || this.open > 0.12); if (!q.root.visible) return; q.wave = k === 0 && cp === 0 && t % 9 < 2.6; q.calm = k === 0 && !cp; const x = k ? 0 : 3.45, z = k ? -4.55 : -4.5; q.pose(T1.set(x, 0.62 + y, z), T3.set(x, 0.62 + LINK + y, z), k ? 0 : cp ? -1.1 : 0, { ground: 1, stagger: k === 0 && cp === 2 }, k ? Math.floor(t * 2.4) % 100 : 0, dt, t); });
+  }
+  tileAt(m, p) { const T = buildTiles(m); let b = -1, bd = 1e9; T.forEach((t, i) => { let x = t.x || 0, z = t.z || 0; if (t.k === 'arc') { const a = Math.atan2(p.z, p.x), A = (a + Math.PI * 2) % (Math.PI * 2), r = Math.hypot(p.x, p.z); if (A >= t.a0 && A <= t.a1 && r > t.r0) { b = i; bd = -1; } return; } if (t.k === 'disc') { if (Math.hypot(p.x, p.z) < t.r && bd > 0) { b = i; bd = 0; } return; } if (t.k === 'box' && m === 1) z = p.z; const d = Math.hypot(x - p.x, z - p.z); if (d < bd) { bd = d; b = i; } }); return b; }
 
   burst(x, y, z, n, cols, sp, size, up = 2) { for (let i = 0; i < n && this.sparks.length < 260; i++) { const a = Math.random() * 6.28, e = Math.random(); this.sparks.push({ x, y, z, vx: Math.cos(a) * sp * (0.3 + e), vy: up * (0.4 + Math.random()), vz: Math.sin(a) * sp * (0.3 + e), l: 1, k: 1.3 + Math.random() * 1.4, s: size * (0.6 + Math.random() * 0.8), c: new THREE.Color(cols[i % cols.length]) }); } }
   jet(x, y, z, yaw, n) { for (let i = 0; i < n && this.sparks.length < 230; i++) { const a = yaw + (Math.random() - 0.5) * 0.75, v = 8 + Math.random() * 5; this.sparks.push({ x: x + Math.sin(yaw) * 0.45, y, z: z + Math.cos(yaw) * 0.45, vx: Math.sin(a) * v, vy: 1.5 + Math.random() * 2, vz: Math.cos(a) * v, l: 1, k: 2 + Math.random(), s: 0.14 + Math.random() * 0.2, c: new THREE.Color(i % 3 ? 0xffffff : 0xdfeeff) }); } }
@@ -186,9 +211,10 @@ export class View {
       m.ring.position.set(m.a.x, 0.025, m.a.z); if (fl & F.ko && Math.random() < dt * 5) this.burst(m.b.x, m.b.y + 0.5, m.b.z, 1, ['#ffe066'], 1.2, 0.12, 1.5);
       if (ay > -3) { any++; box[0] = Math.min(box[0], ax); box[1] = Math.max(box[1], ax); box[2] = Math.min(box[2], az); box[3] = Math.max(box[3], az); } });
     // copier: rattles, then throws paper
+    this.work(s.x?.[0] || 0, dt, t);
     const cp = s.x?.[0] || 0, ca = (s.x?.[1] || 0) / 100; if (this.copier) { const j = cp ? (cp === 1 ? 0.05 : 0.025) : 0; this.copier.position.set(Math.sin(t * 61) * j, Math.abs(Math.sin(t * 47)) * j, Math.cos(t * 53) * j); this.copier.rotation.z = Math.sin(t * 43) * j * 0.6; }
-    if (cp === 2 && this.stop <= 0) for (let q = 0; q < 2 && this.pages.length < 90; q++) { const a = ca + (Math.random() - 0.5) * 0.7, v = 8 + Math.random() * 5; this.pages.push({ x: Math.sin(a) * 0.8, y: 1 + Math.random() * 0.5, z: Math.cos(a) * 0.8, vx: Math.sin(a) * v, vy: 1 + Math.random() * 2, vz: Math.cos(a) * v, l: 0.9 + Math.random() * 0.5, r: Math.random() * 6, w: 5 + Math.random() * 9 }); }
-    this.pages = this.pages.filter(q => (q.l -= dt) > 0); this.pages.forEach((q, i) => { const dr = Math.exp(-dt * 1.1); q.vx *= dr; q.vz *= dr; q.vy -= 5 * dt; q.x += q.vx * dt; q.y = Math.max(q.y + q.vy * dt, Math.hypot(q.x, q.z) < 8.5 ? 0.05 : -9); q.z += q.vz * dt; q.r += q.w * dt; const z = Math.min(1, q.l * 4); E.set(q.r, q.r * 0.7, Math.sin(q.r) * 0.6); M.compose(T1.set(q.x, q.y, q.z), QQ.setFromEuler(E), T2.set(z, z, z)); this.page.setMatrixAt(i, M); }); this.page.count = this.pages.length || 1; if (!this.pages.length) this.page.setMatrixAt(0, M.makeScale(0.001, 0.001, 0.001)); this.page.instanceMatrix.needsUpdate = true;
+    if (cp === 2 && this.stop <= 0) for (let q = 0; q < 2 && this.pages.length < 90; q++) { const a = ca + (Math.random() - 0.5) * 0.7, v = 8 + Math.random() * 5; this.pages.push({ x: Math.sin(a) * 0.8, y: 1 + Math.random() * 0.5, z: Math.cos(a) * 0.8 - (this.doors ? 4.6 : 0), vx: Math.sin(a) * v, vy: 1 + Math.random() * 2, vz: Math.cos(a) * v, l: 0.9 + Math.random() * 0.5, r: Math.random() * 6, w: 5 + Math.random() * 9 }); }
+    this.pages = this.pages.filter(q => (q.l -= dt) > 0); this.pages.forEach((q, i) => { const dr = Math.exp(-dt * 1.1); q.vx *= dr; q.vz *= dr; q.vy -= 5 * dt; q.x += q.vx * dt; q.y = Math.max(q.y + q.vy * dt, (this.doors ? Math.abs(q.x) < 7 && Math.abs(q.z) < 5.2 : Math.hypot(q.x, q.z) < 8.5) ? 0.05 : -9); q.z += q.vz * dt; q.r += q.w * dt; const z = Math.min(1, q.l * 4); E.set(q.r, q.r * 0.7, Math.sin(q.r) * 0.6); M.compose(T1.set(q.x, q.y, q.z), QQ.setFromEuler(E), T2.set(z, z, z)); this.page.setMatrixAt(i, M); }); this.page.count = this.pages.length || 1; if (!this.pages.length) this.page.setMatrixAt(0, M.makeScale(0.001, 0.001, 0.001)); this.page.instanceMatrix.needsUpdate = true;
     // items
     while (this.items.length > s.i.length) this.world.remove(this.items.pop().g);
     s.i.forEach((d, i) => { let it = this.items[i]; if (it) it.h = d[5]; if (!it || it.type !== d[0]) { if (it) this.world.remove(it.g); it = this.items[i] = this.itemMesh(d[0]); it.first = true; it.h = d[5]; }
@@ -214,4 +240,4 @@ export class View {
   armed(x, z) { let best = 2.4, w; for (const it of this.items) { const m = this.men[it.h]; if (!m || !m.alive || it.type > 1) continue; const d = Math.hypot(m.a.x - x, m.a.z - z); if (d < best && d > 0.05) { best = d; w = it.type; } } return w; } // what the nearest armed person holds
   label(i, out) { const m = this.men[i]; if (!m || !m.alive) return null; T1.copy(m.b); T1.y += 0.72; this.world.localToWorld(T1); T1.project(this.cam); if (T1.z > 1) return null; out[0] = (T1.x * 0.5 + 0.5) * innerWidth; out[1] = (-T1.y * 0.5 + 0.5) * innerHeight; return out; }
 }
-const T1 = V(), T2 = V(), M = new THREE.Matrix4(), E = new THREE.Euler(), QQ = new THREE.Quaternion();
+const T1 = V(), T2 = V(), T3 = V(), M = new THREE.Matrix4(), E = new THREE.Euler(), QQ = new THREE.Quaternion();

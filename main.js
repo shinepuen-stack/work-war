@@ -1,9 +1,9 @@
 // Menu, input, match flow and online play.
-import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=11';
-import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook } from './chars.js?v=11';
-import { View, COLORS } from './view.js?v=11';
-import { joinRoom, onClaude } from './net.js?v=11';
-import { sfx, wake, setSound, scene } from './audio.js?v=11';
+import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=12';
+import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook, dress } from './chars.js?v=12';
+import { View, COLORS } from './view.js?v=12';
+import { joinRoom, onClaude } from './net.js?v=12';
+import { sfx, wake, setSound, scene } from './audio.js?v=12';
 
 const $ = id => document.getElementById(id), GOAL = 3, MAX = 6;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -16,7 +16,7 @@ let stress = 0;
 view.onFall = () => sfx('scream');
 view.onEvent = (ty, x, y, z, id) => {
   if (touchSeen && (ty === EV.hit || ty === EV.bonk || ty === EV.ko)) { const i = myIdx(); if (view.near([i], x, z)) { try { navigator.vibrate?.(ty === EV.ko ? [60, 30, 90] : ty === EV.bonk ? 45 : 20); } catch {} } }
-  sfx(ty, ty === EV.hit || ty === EV.bonk ? view.armed(x, z) : undefined); if (ty === 0 || ty === 8) stress++; const w = WORDS[ty]; if (!w || $('words').childElementCount > 7) return;
+  const bossy = ty === EV.print && G?.s?.m === 3; sfx(bossy ? EV.bonk : ty, ty === EV.hit || ty === EV.bonk ? view.armed(x, z) : undefined); if (ty === 0 || ty === 8) stress++; const w = bossy ? ['เข้ามาพบหน่อย!', 'ใครอยู่หน้าห้อง!?', 'เอกสารผิดอีกแล้ว!'] : WORDS[ty]; if (!w || $('words').childElementCount > 7) return;
   const q = [0, 0]; if (!view.point(x, Math.max(y, -1.5) + 0.9, z, q)) return; const e = el('div', 'word w' + ty, w[id % w.length]); e.style.left = Math.max(80, Math.min(innerWidth - 80, q[0])) + 'px'; e.style.top = Math.max(120, q[1]) + 'px'; e.style.setProperty('--r', ((id * 37) % 24) - 12 + 'deg'); $('words').append(e); setTimeout(() => e.remove(), 950);
 };
 
@@ -24,7 +24,7 @@ view.onEvent = (ty, x, y, z, id) => {
 let save = {}; try { save = JSON.parse(localStorage.getItem('huaron') || '{}') || {}; } catch {}
 const keep = () => { try { localStorage.setItem('huaron', JSON.stringify({ n: $('name').value, a: locals[0].a, bots, map: mapPick, tm: teams, tn: teamNames, snd: sound, my: customs })); } catch {} };
 const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
-let bots = int(save.bots, 0, 5, 3), mapPick = int(save.map, -1, 2, -1), sound = save.snd !== false, sel = 0, teams = [0, 2, 3].includes(save.tm) ? save.tm : 0; // teams: 0 everyone for themselves, else people a side
+let bots = int(save.bots, 0, 5, 3), mapPick = int(save.map, -1, MAPS.length - 1, -1), sound = save.snd !== false, sel = 0, teams = [0, 2, 3].includes(save.tm) ? save.tm : 0; // teams: 0 everyone for themselves, else people a side
 const MAXMY = 12, tidy = (n, max = 12) => (typeof n === 'string' ? n.replace(/[\p{C}]/gu, '').trim().slice(0, max) : '');
 const SIDES = [{ n: 'แผนกขาย', c: '#ff4d6d' }, { n: 'แผนกบัญชี', c: '#2f8bff' }];
 const teamNames = [0, 1].map(k => tidy(save.tn?.[k])), sideName = k => (net && !isHost ? G?.tn?.[k] : teamNames[k]) || SIDES[k]?.n || ''; // the host's names are the ones everybody sees
@@ -101,9 +101,9 @@ function lineUp(ro) { // the people, plus the bots this mode needs
 }
 function startMatch(ro) {
   stress = 0;
-  if (ro.length < 2) fillBots(ro, 1); order = [0, 1, 2].sort(() => Math.random() - 0.5); G = { ph: 'play', ro, s: null, w: -1, rd: 0 }; newRound();
+  if (ro.length < 2) fillBots(ro, 1); order = MAPS.map((_, i) => i).sort(() => Math.random() - 0.5); G = { ph: 'play', ro, s: null, w: -1, rd: 0 }; newRound();
 }
-function newRound() { const m = mapPick >= 0 ? mapPick : order[G.rd % 3]; G.rd++; G.ph = 'play'; G.w = -1; sim = new Sim(m, G.ro.map(r => ({ bot: !!r.b, team: r.t ?? -1 }))); G.s = sim.snapshot(); acc = 0; }
+function newRound() { const m = mapPick >= 0 ? mapPick : order[G.rd % order.length]; G.rd++; G.ph = 'play'; G.w = -1; sim = new Sim(m, G.ro.map(r => ({ bot: !!r.b, team: r.t ?? -1 }))); G.s = sim.snapshot(); acc = 0; }
 let acc = 0, sent = 0;
 function hostTick(dt) {
   if (!sim) return; const peers = net ? new Map(net.peers().map(p => [p.peer, p.presence])) : null;
@@ -134,7 +134,7 @@ function readHost(dt) { // everything from the host is checked before use
   if (!h) { guestWait += dt; if (guestWait > (hostPeer ? 5 : 7)) leave(hostPeer ? 'หัวห้องออกไปแล้ว ห้องนี้ปิดแล้ว' : 'ไม่พบห้องรหัสนี้ เช็กรหัสกับเพื่อนอีกที'); return; }
   hostPeer = h.peer; guestWait = 0; const g = h.presence.g; if (!g || !Array.isArray(g.ro)) return;
   const ro = g.ro.slice(0, MAX).filter(Array.isArray).map(r => { const a = validLook(r[2]); return { id: String(r[0]), n: cleanName(r[1], a, 16), a, b: r[3] ? 1 : 0, w: int(r[4], 0, 9, 0), t: int(r[5], 0, 1, -1) }; });
-  let s = g.s; const ok = s && int(s.m, 0, 2, -1) >= 0 && Number.isFinite(s.t) && Number.isFinite(s.pre) && typeof s.tl === 'string' && s.tl.length <= 60 && Array.isArray(s.p) && s.p.length === ro.length && s.p.every(p => nums(p, 10)) && Array.isArray(s.i) && s.i.length < 9 && s.i.every(p => nums(p, 7) && p[5] < MAX) && Array.isArray(s.e) && s.e.length < 20 && s.e.every(p => nums(p, 5)) && (s.x === undefined || nums(s.x, 2));
+  let s = g.s; const ok = s && int(s.m, 0, MAPS.length - 1, -1) >= 0 && Number.isFinite(s.t) && Number.isFinite(s.pre) && typeof s.tl === 'string' && s.tl.length === buildTiles(s.m).length && Array.isArray(s.p) && s.p.length === ro.length && s.p.every(p => nums(p, 11)) && Array.isArray(s.i) && s.i.length < 9 && s.i.every(p => nums(p, 7) && p[5] < MAX) && Array.isArray(s.e) && s.e.length < 20 && s.e.every(p => nums(p, 5)) && (s.x === undefined || nums(s.x, 2));
   G = { ph: ok && ['play', 'end', 'over'].includes(g.ph) ? g.ph : 'lobby', ro, w: int(g.w, -1, ro.length - 1, -1), rd: int(g.rd, 0, 99, 0), bots: int(g.bots, 0, 5, 0), tm: [2, 3].includes(g.tm) ? g.tm : 0, tn: [0, 1].map(k => tidy(Array.isArray(g.tn) ? g.tn[k] : '')), s: ok ? s : null, stale: Date.now() - h.updatedAt > 2500 };
 }
 
@@ -160,7 +160,7 @@ function drawCast() {
 }
 // ---- character maker ----
 PARTS.forEach((p, k) => {
-  const f = el('fieldset'), row = el('div', p.sw ? 'sws' : 'opts'); f.append(el('legend', '', p.label), row); (p.sw || p.opt).forEach((o, n) => { const b = el('button', p.sw ? 'sw' : 'seg', p.sw ? undefined : o); b.type = 'button'; if (p.sw) { b.style.background = o; b.setAttribute('aria-label', `${p.label} แบบที่ ${n + 1}`); } b.onclick = () => { sfx('click'); making.v[k] = n; drawMaker(); }; row.append(b); }); $('parts').append(f);
+  const f = el('fieldset'), row = el('div', p.sw ? 'sws' : 'opts'); f.append(el('legend', '', p.label), row); (p.sw || p.opt).forEach((o, n) => { const b = el('button', p.sw ? 'sw' : 'seg', p.sw ? undefined : o); b.type = 'button'; if (p.sw) { b.style.background = o; b.setAttribute('aria-label', `${p.label} แบบที่ ${n + 1}`); } b.onclick = () => { sfx('click'); making.v[k] = n; dress(making.v, k); drawMaker(); }; row.append(b); }); $('parts').append(f);
 });
 TABS.forEach((n, k) => { const b = el('button', 'seg', n); b.type = 'button'; b.onclick = () => { sfx('click'); tab = k; drawMaker(); $('panel').scrollTop = 0; }; $('ptabs').append(b); });
 { // turn the figure round by dragging
@@ -211,7 +211,8 @@ function hud() {
   if (G.ph === 'play') { if (s.pre > 0) { big = String(Math.min(3, pre)); sub = vs ? `ยกที่ ${G.rd} · ${sideName(0)} ปะทะ ${sideName(1)}` : `ยกที่ ${G.rd} · ${MAPS[s.m].name}`; if (pre !== lastPre && pre <= 3) sfx('tick'); } else if (s.t < 800) { big = 'ลุย!'; if (lastPre > 0) sfx('go'); } else if (mine >= 0 && s.p[mine] && !(s.p[mine][7] & F.alive) && !G.ro.some((r, i) => !r.b && s.p[i][7] & F.alive)) sub = 'ตกตึกแล้ว ดูที่เหลือสู้กันต่อ'; else if (s.t > 95000) sub = 'หมดเวลา พื้นกำลังพังหมด!'; } lastPre = s.pre > 0 ? pre : 0;
   if (G.ph === 'end' && G.w >= 0) { big = `${vs ? sideName(G.ro[G.w].t) : G.ro[G.w].n} ชนะยกนี้`; } if (G.stale) sub = 'รอสัญญาณจากหัวห้อง…';
   if ($('big').textContent !== big) { $('big').textContent = big; $('big').classList.remove('pop'); void $('big').offsetWidth; $('big').classList.add('pop'); $('big').classList.toggle('long', big.length > 4); } if ($('sub').textContent !== sub) $('sub').textContent = sub;
-  if (G.ph !== lastPh) { if (G.ph === 'end') sfx('win'); if (G.ph === 'over') { $('champ').textContent = vs ? `${sideName(G.ro[G.w]?.t)} คือทีมดีเด่น!` : `${G.ro[G.w]?.n || ''} คือพนักงานดีเด่น!`; const me = !net || isHost; show('again', me); $('again').textContent = net ? 'กลับไปที่ห้อง' : 'เล่นอีกครั้ง'; $('overNote').textContent = `ทั้งออฟฟิศระบายความเครียดไป ${stress} หมัด` + (me ? '' : ' · รอหัวห้องเริ่มเกมใหม่'); sfx('win'); } lastPh = G.ph; } show('over', G.ph === 'over'); show('pads', G.ph !== 'over' && (coarse || touchSeen)); const lift = mine >= 0 && s.p[mine] && s.p[mine][7] & (F.carry | F.item) ? 'ทุ่ม' : 'จับ'; if (grabBtn.textContent !== lift) grabBtn.textContent = lift; const hitW = mine >= 0 && s.i.some(d => d[0] === 4 && d[5] === mine) ? 'พ่น' : 'ต่อย'; if (hitBtn.textContent !== hitW) hitBtn.textContent = hitW;
+  if (G.ph !== lastPh) { if (G.ph === 'end') sfx('win'); if (G.ph === 'over') { $('champ').textContent = vs ? `${sideName(G.ro[G.w]?.t)} คือทีมดีเด่น!` : `${G.ro[G.w]?.n || ''} คือพนักงานดีเด่น!`; const me = !net || isHost; show('again', me); $('again').textContent = net ? 'กลับไปที่ห้อง' : 'เล่นอีกครั้ง'; $('overNote').textContent = `ทั้งออฟฟิศระบายความเครียดไป ${stress} หมัด` + (me ? '' : ' · รอหัวห้องเริ่มเกมใหม่'); sfx('win'); } lastPh = G.ph; } show('over', G.ph === 'over'); show('pads', G.ph !== 'over' && (coarse || touchSeen)); const lift = mine >= 0 && s.p[mine] && s.p[mine][7] & F.carry ? 'ผลัก' : mine >= 0 && s.p[mine] && s.p[mine][7] & F.item ? 'ขว้าง' : 'กอด'; if (grabBtn.textContent !== lift) grabBtn.textContent = lift; const hitW = mine >= 0 && s.i.some(d => d[0] === 4 && d[5] === mine) ? 'พ่น' : 'ต่อย'; if (hitBtn.textContent !== hitW) hitBtn.textContent = hitW;
+  { const q = mine >= 0 && G.ph === 'play' && s.p[mine], on = !!q && !!(q[7] & F.held) && !(q[7] & F.ko) && !!(q[7] & F.alive); show('free', on); if (on) $('freeBar').style.width = q[10] + '%'; }
   show('keys', !coarse && !touchSeen && G.rd === 1 && (s.pre > 0 || s.t < 9000) && G.ph === 'play'); show('keys2', locals.length > 1 && locals.some(l => l.src === 'kb2'));
 }
 function lobbyUi() {
@@ -222,10 +223,10 @@ function lobbyUi() {
 const tlen = buildTiles(0).length, SPOT = [[0, 4.4], [1.45, 3.2], [-1.45, 3.1], [2.7, 2.2], [-2.7, 2.1], [0.1, 2.5]];
 // the whole winning team, fallen or not, lines up in the office for the last picture
 function teamPhoto(s, t) {
-  const k = G.ro.flatMap((r, i) => (r.t === t ? [i] : [])), p = s.p.map((q, i) => { const n = k.indexOf(i), x = (n - (k.length - 1) / 2) * 1750, z = 3300; return n < 0 ? [0, -9000, 0, 0, -8000, 0, 0, 0, 0, 0] : [x, 620, z, x, 1690, z, 0, F.alive | F.ground, 100, 0]; });
+  const k = G.ro.flatMap((r, i) => (r.t === t ? [i] : [])), p = s.p.map((q, i) => { const n = k.indexOf(i), x = (n - (k.length - 1) / 2) * 1750, z = 3300; return n < 0 ? [0, -9000, 0, 0, -8000, 0, 0, 0, 0, 0, 0] : [x, 620, z, x, 1690, z, 0, F.alive | F.ground, 100, 0, 0]; });
   return { ...s, m: 0, t: 0, pre: 0, tl: '0'.repeat(tlen), i: [], x: [0, 0], p };
 }
-function menuSnap(n, yaw) { return { t: 0, pre: 0, m: 0, tl: '0'.repeat(tlen), i: [], e: [], p: SPOT.slice(0, n).map(([x, z]) => [x * 1000, 620, z * 1000, x * 1000, 1690, z * 1000, (((yaw ?? x * -0.1) + 6.283) % 6.283) * 100, F.alive | F.ground, 100, 0]) }; }
+function menuSnap(n, yaw) { return { t: 0, pre: 0, m: 0, tl: '0'.repeat(tlen), i: [], e: [], p: SPOT.slice(0, n).map(([x, z]) => [x * 1000, 620, z * 1000, x * 1000, 1690, z * 1000, (((yaw ?? x * -0.1) + 6.283) % 6.283) * 100, F.alive | F.ground, 100, 0, 0]) }; }
 
 // ---- frame loop ----
 let last = performance.now();
