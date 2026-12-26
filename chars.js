@@ -1,8 +1,8 @@
 // Who people are (look codes, the office regulars) and how they move.
-import { LINK, FOOT } from './sim.js?v=10';
-import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=10';
-import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=10';
-import { CLIPS, DATA } from './moves.js?v=10';
+import { LINK, FOOT } from './sim.js?v=11';
+import { THREE, V, Paint, toon, sph, HAIRS } from './kit.js?v=11';
+import { BONES, J, TOPS, BOTTOMS, HATS, FACEWEAR, SOLID, mat, faceMat, makePerson, tailsOf } from './folk.js?v=11';
+import { CLIPS, DATA } from './moves.js?v=11';
 export { THREE, Paint, toon, sph, LINK };
 
 // ---- a look is 'y' + one base-36 digit per part ----
@@ -99,7 +99,7 @@ export class Chibi {
     else if (A0.toss < 0.6) { go('throw', track(A0.toss, 0, 28, 0.1, 33, 0.24, 38, 0.6, 47), false, true); quick = 0.06; }
     else if (A0.up < 1.1 && !air && !(rw > 0.5 && A0.up > 0.45)) { go('up', track(A0.up, 0, 0, 1.1, 75)); quick = 0.2; }
     else if (A0.stag < 0.8 && !air && (f.stagger || rw < 0.4)) { go('hit', track(A0.stag, 0, 6, 0.1, 12, 0.35, 20, 0.8, 34), false, true); quick = 0.06; }
-    else if (air && A0.air > 0.05) go('jump', track(A0.air, 0, 2, 0.14, 6, 0.4, 10, 0.75, 14), false);
+    else if (air && A0.air > 0.05) { go('jump', track(A0.air, 0, 2, 0.1, 6, 0.3, 10, 0.55, 14), false); sample(RV, 'butt', 30, true); blend(TV, TV, RV, 0.45); } // a hop, not a star jump
     else { f.carry ? go('carry', t * FPS, true) : this.calm ? go('wave', wave01(t * 1.6 + this.breath, 3)) : go('butt', 30 + wave01(t * 3.2 + this.breath, 14)); key = 'idle'; if (rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); blend(TV, TV, RV, rw); } }
     if (legs && rw > 0) { sample(RV, 'run', (this.phase / (Math.PI * 2)) * (CLIPS.run[1] - 1), true); for (const o of [0, 15]) for (let k = 6; k < 15; k++) TV[o + k] += (RV[o + k] - TV[o + k]) * rw; TV[39] += (RV[39] - TV[39]) * rw; }
     // cross-fade from whatever was showing when the move changed
@@ -150,8 +150,8 @@ export class Chibi {
   out(p, pad, head, sd) { const d = this.depth(p, pad, head); if (d > 0) p.addScaledVector(OUT, d); }
   // puts a held thing (0 keyboard, 1 binder, 2 coffee) in the right hand, leaning away from the head and body
   grip(type, o, m, sw) {
-    const q = this.body.quaternion; o.quaternion.copy(q); m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); o.position.copy(this.hp[0]);
-    if (type === 2) { GU.set(-0.55, 0, 0.83).applyQuaternion(q); GP.copy(this.hp[0]).addScaledVector(GU, 0.44); GP.y += 0.04; for (let n = 0; n < 3; n++) { this.out(GP, 0.36, false); this.out(GP, 0.36, true); } o.position.copy(GP); GP.sub(this.hp[0]).applyQuaternion(IQ.copy(q).invert()); m.rotation.y = Math.atan2(GP.z, -GP.x); return; } // the handle points back at the hand
+    const q = this.body.quaternion, can = type === 4; if (can) type = 2; o.quaternion.copy(q); m.rotation.set(0, 0, 0); m.position.set(0, 0, 0); o.position.copy(this.hp[0]);
+    if (type === 2) { GU.set(-0.55, 0, 0.83).applyQuaternion(q); GP.copy(this.hp[0]).addScaledVector(GU, 0.44); GP.y += 0.04; for (let n = 0; n < 3; n++) { this.out(GP, 0.36, false); this.out(GP, 0.36, true); } o.position.copy(GP); GP.sub(this.hp[0]).applyQuaternion(IQ.copy(q).invert()); m.rotation.y = can ? 0 : Math.atan2(GP.z, -GP.x); return; } // the handle points back at the hand
     const len = type ? 1.03 : 1.36, wx = type ? 0.09 : 0.27, wz = type ? 0.4 : 0.1; o.quaternion.multiply(GQ.setFromEuler(E.set(0.25 + sw, 0, 0.3)));
     for (let n = 0; n < 6; n++) { let far = 0.004, at = 0; GU.set(0, 1, 0).applyQuaternion(o.quaternion); GX.set(1, 0, 0).applyQuaternion(o.quaternion); GZ.set(0, 0, 1).applyQuaternion(o.quaternion);
       for (let k = 1; k <= 6; k++) for (const head of [true, false]) { const s = (len * k) / 6; GP.copy(o.position).addScaledVector(GU, s); let d = this.depth(GP, 0, head); d += Math.abs(OUT.dot(GX)) * wx + Math.abs(OUT.dot(GZ)) * wz + 0.02; if (d / s > far) { far = d / s; at = 1; GA.copy(OUT); } }

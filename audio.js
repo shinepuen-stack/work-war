@@ -1,5 +1,5 @@
 // Recorded sounds come in one packed file; until it has arrived (or if it never does) everything is synthesised.
-import { EV } from './sim.js?v=10';
+import { EV } from './sim.js?v=11';
 let ac = null, out = null, noise = null, on = true, next = 0, step = 0;
 export function setSound(v) { on = v; if (out) out.gain.value = v ? 0.5 : 0; }
 export function wake() {
@@ -59,6 +59,7 @@ export function sfx(e, weapon) {
   else if (e === EV.jump) tone(280 * r, 620 * r, 0.14, 0.18); else if (e === EV.whoosh) hiss(500, 1700, 0.13, 0.16);
   else if (e === EV.grab) tone(500 * r, 900 * r, 0.09, 0.22, 'triangle'); else if (e === EV.toss) { hiss(400, 2200, 0.25, 0.3); tone(330, 800, 0.2, 0.15); }
   else if (e === EV.splash) { hiss(900, 180, 0.7, 0.7); tone(700, 120, 0.45, 0.2); } else if (e === EV.boom) { hiss(600, 50, 0.9, 1.2); tone(140, 30, 0.6, 0.8); }
+  else if (e === EV.spray) { hiss(5200, 2600, 0.45, 0.55); hiss(1800, 900, 0.4, 0.25); } else if (e === EV.print) { for (let i = 0; i < 9; i++) { tone(210 + (i % 3) * 60, 190, 0.07, 0.16, 'square', ac.currentTime + i * 0.16); hiss(2600, 1500, 0.1, 0.32, ac.currentTime + i * 0.16); } }
   else if (e === EV.warn) tone(180, 130, 0.25, 0.22, 'sawtooth'); else if (e === EV.fall) hiss(300, 70, 0.4, 0.5); else if (e === EV.pick) { tone(660, 660, 0.07, 0.2, 'square'); tone(990, 990, 0.1, 0.2, 'square', ac.currentTime + 0.07); }
   else if (e === 'tick') tone(520, 520, 0.12, 0.25, 'square'); else if (e === 'go') tone(1040, 1040, 0.35, 0.28, 'square'); else if (e === 'click') tone(700, 900, 0.06, 0.15, 'triangle');
   else if (e === 'win') [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.2, 0.22, 'square', ac.currentTime + i * 0.12));
