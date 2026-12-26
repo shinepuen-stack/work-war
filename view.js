@@ -1,6 +1,6 @@
 // Draws a snapshot: arenas, sea, sky, items, sparks, camera.
-import { THREE, Chibi, MOODS, look, encode, Paint, toon, sph, LINK } from './chars.js?v=12';
-import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=12';
+import { THREE, Chibi, MOODS, look, encode, Paint, toon, sph, LINK } from './chars.js?v=13';
+import { buildTiles, buildProps, tiltAt, F, EV } from './sim.js?v=13';
 
 export const COLORS = ['#ff4d6d', '#2f8bff', '#ffc21a', '#22b573', '#a259ff', '#ff8a1f'];
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = sph(1, 18, 14);
@@ -66,6 +66,17 @@ export class View {
     if (!this.ts) { const sc = (this.ts = new THREE.Scene()), cam = (this.tcam = new THREE.PerspectiveCamera(26, 1, 0.1, 20)); cam.position.set(0, 1.1, 3.5); cam.lookAt(0, 1.0, 0); sc.add(new THREE.HemisphereLight(0xffffff, 0xffe0ee, 1.6)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(2, 4, 5); sc.add(d); }
     this.r.setPixelRatio(1); this.r.setSize(N, N, false); const m = new Chibi(a); m.pose(V(0, 0, 0), V(0, LINK, 0), 0.25, { ground: 1 }, 0, 0.001, 0); this.ts.background = new THREE.Color(look(a).bg); this.ts.add(m.root); this.r.render(this.ts, this.tcam);
     const url = this.r.domElement.toDataURL('image/png'); this.ts.remove(m.root); m.dispose(); this.resize(); T.set(a, url); return url;
+  }
+
+  stickers(a, list, N) { // one sheet per character, four across
+    this.thumb(0); const sheet = document.createElement('canvas'); sheet.width = N * 4; sheet.height = N * Math.ceil(list.length / 4); const x = sheet.getContext('2d'), font = getComputedStyle(document.body).fontFamily, bg = this.ts.background;
+    this.r.setPixelRatio(1); this.r.setSize(N, N, false); const m = new Chibi(a), sh = this.r.shadowMap.enabled; this.ts.add(m.root); this.ts.background = null; const cc = new THREE.Color(), was = this.r.getClearColor(new THREE.Color()).clone(), wa = this.r.getClearAlpha();
+    list.forEach(([text, clip, fr, mood, yaw, c1, c2], k) => {
+      m.fresh = true; m.force = [clip, fr]; m.happy = mood === 'happy'; m.pose(V(0, 0, 0), V(0, LINK, 0), yaw, { ground: 1 }, 0, 0.001, 0); m.mood(mood); this.r.setClearColor(cc.set(c1), 1); this.tcam.position.set(0, 1.15, 6.2); this.tcam.lookAt(0, 0.82, 0); this.r.render(this.ts, this.tcam);
+      const X = (k % 4) * N, Y = (k >> 2) * N; x.save(); x.beginPath(); x.roundRect(X + 3, Y + 3, N - 6, N - 6, 24); x.fillStyle = '#fff'; x.fill(); x.beginPath(); x.roundRect(X + 9, Y + 9, N - 18, N - 18, 19); x.clip(); x.drawImage(this.r.domElement, X, Y - 8); x.globalCompositeOperation = 'multiply'; x.fillStyle = c2; x.globalAlpha = 0.18; x.fillRect(X, Y, N, N); x.restore();
+      x.textAlign = 'center'; x.lineJoin = 'round'; let z = 31; do { x.font = `700 ${z}px ${font}`; z -= 2; } while (x.measureText(text).width > N - 26 && z > 14); x.lineWidth = 9; x.strokeStyle = '#2b1a2e'; x.strokeText(text, X + N / 2, Y + N - 19); x.fillStyle = '#fff'; x.fillText(text, X + N / 2, Y + N - 19);
+    });
+    this.r.setClearColor(was, wa); this.r.shadowMap.enabled = sh; this.ts.background = bg; this.tcam.position.set(0, 1.1, 3.5); this.tcam.lookAt(0, 1.0, 0); this.ts.remove(m.root); m.dispose(); this.resize(); return sheet;
   }
 
   setMap(m) {

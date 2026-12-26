@@ -99,7 +99,7 @@ export class Sim {
       const a = teams ? (d.team ? 0 : Math.PI) + (side[d.team].indexOf(i) - (side[d.team].length - 1) / 2) * 0.62 : (i / n) * TAU + 0.6, x = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7 + (map === 3 ? 0.9 : 0);
       return {
         i, bot: !!d.bot, team: d.team ?? -1, spray: 0, a: ball(x, FOOT + 0.05, z), b: ball(x, FOOT + LINK + 0.05, z), foot: FOOT, yaw: Math.atan2(-x, -z),
-        alive: true, hp: 100, calm: 0, ko: 0, kos: 0, stagger: 0, ground: false, coyote: 0, cd: 0, punch: -1, pn: 0, combo: 0, comboT: 0,
+        alive: true, hp: 100, calm: 0, ko: 0, kos: 0, wins: 0, beat: -1, stagger: 0, ground: false, coyote: 0, cd: 0, punch: -1, pn: 0, combo: 0, comboT: 0,
         dive: 0, diveCd: 0, diveHit: null, hold: -1, item: null, heldBy: -1, escape: 0, seen: null, by: -1,
         ai: { think: Math.random(), tgt: -1, inp: noInput(), wander: Math.random() * TAU },
       };
@@ -124,6 +124,7 @@ export class Sim {
     if (p.hold >= 0) { this.p[p.hold].heldBy = -1; p.hold = -1; }
     if (p.item) { p.item.holder = -1; p.item = null; }
   }
+  credit(by, v) { const p = this.p[by]; if (p && by !== v.i && !this.ally(by, v.i)) { p.wins++; p.beat = v.i; } } // knocked out or thrown off: time to gloat
   knock(v, dmg, dx, dy, dz, by) {
     if (!v.alive) return;
     for (const q of [v.a, v.b]) { const k = q === v.b ? 1.15 : 1; q.vx += dx * k; q.vy += dy; q.vz += dz * k; }
@@ -135,7 +136,7 @@ export class Sim {
     v.hp -= dmg;
     if (v.hp <= 0) {
       v.hp = 0; v.kos++; v.ko = Math.min(6, 2.8 + v.kos * 0.6); this.release(v); v.punch = -1;
-      this.emit(EV.ko, v.b.x, v.b.y, v.b.z);
+      this.emit(EV.ko, v.b.x, v.b.y, v.b.z); this.credit(by, v);
     }
   }
   rescue(p) { // one mid-air scramble back toward the nearest floor
@@ -383,7 +384,7 @@ export class Sim {
     }
     for (const p of B) if (p.a.y < -6.5) {
       if (p.heldBy >= 0) this.release(this.p[p.heldBy]);
-      this.release(p); p.alive = false; this.lastDead = p.i; this.emit(EV.splash, p.a.x, -4, p.a.z);
+      this.release(p); p.alive = false; this.lastDead = p.i; this.credit(p.by, p); this.emit(EV.splash, p.a.x, -4, p.a.z);
     }
     this.stepItems(dt, tilt, grip);
   }
@@ -521,7 +522,7 @@ export class Sim {
         (p.alive ? F.alive : 0) | (p.ko > 0 ? F.ko : 0) | (p.ground ? F.ground : 0) | (p.hold >= 0 ? F.carry : 0) | (p.heldBy >= 0 ? F.held : 0) | (p.dive > 0 ? F.dive : 0) | (p.item ? F.item : 0) | (p.stagger > 0 ? F.stagger : 0) | (p.spray > 0 ? F.spray : 0),
         Math.round(p.hp), p.pn, p.heldBy >= 0 && p.ko <= 0 ? Math.round(clamp(1 - p.escape / HUGT, 0, 1) * 100) : 0]),
       i: this.items.map(it => [it.type, r(it.o.x), r(it.o.y), r(it.o.z), Math.round(it.yaw * 100), it.holder, it.fuse < 0 ? -1 : r(it.fuse)]),
-      e: this.ev.slice(), x: this.copier ? [this.copier.ph, Math.round((((this.copier.ang % TAU) + TAU) % TAU) * 100)] : [0, 0],
+      e: this.ev.slice(), k: this.p.map(p => p.wins * 10 + p.beat + 1), x: this.copier ? [this.copier.ph, Math.round((((this.copier.ang % TAU) + TAU) % TAU) * 100)] : [0, 0],
     };
   }
 }

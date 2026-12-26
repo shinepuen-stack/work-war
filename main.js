@@ -1,9 +1,10 @@
 // Menu, input, match flow and online play.
-import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=12';
-import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook, dress } from './chars.js?v=12';
-import { View, COLORS } from './view.js?v=12';
-import { joinRoom, onClaude } from './net.js?v=12';
-import { sfx, wake, setSound, scene } from './audio.js?v=12';
+import { Sim, MAPS, F, EV, noInput, buildTiles } from './sim.js?v=13';
+import { CAST, PARTS, TABS, look, validLook, upgrade, encode, decode, randomLook, dress } from './chars.js?v=13';
+import { View, COLORS } from './view.js?v=13';
+import { joinRoom, onClaude } from './net.js?v=13';
+import { sfx, wake, setSound, scene } from './audio.js?v=13';
+import { Chat, validSay } from './chat.js?v=13';
 
 const $ = id => document.getElementById(id), GOAL = 3, MAX = 6;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -42,7 +43,11 @@ const kb = { kb1: noInput(), kb2: noInput() }, down = new Set(), touch = noInput
 const BTN = { kb1: { Space: 0, KeyF: 1, KeyJ: 1, KeyG: 2, KeyK: 2, KeyH: 3, KeyL: 3 }, kb2: { ShiftRight: 0, Enter: 0, Comma: 1, Numpad1: 1, Period: 2, Numpad2: 2, Slash: 3, Numpad3: 3, Numpad0: 0 } };
 const bump = (o, k) => { o.c[k] = (o.c[k] + 1) % 1000; };
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') return; wake(); if (e.code === 'Escape' && mode !== 'menu') return askQuit(true);
+  if (e.target.tagName === 'INPUT') return; wake(); if (e.code === 'Escape' && !$('tray').hidden) return chat.open(false); if (e.code === 'Escape' && mode !== 'menu') return askQuit(true);
+  if (mode !== 'menu' && G && !making && $('quit').hidden && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { // T or Enter to talk, 1 to 8 for a sticker
+    if (e.code === 'KeyT' || (e.code === 'Enter' && net && e.target.tagName !== 'BUTTON')) { e.preventDefault(); down.clear(); return chat.open(true, true); }
+    const d = /^Digit([1-8])$/.exec(e.code); if (d) { chat.taunt(false); return void chat.say(1, d[1] - 1); }
+  }
   if (mode === 'menu' || !G || G.ph === 'lobby' || e.target.tagName === 'BUTTON' && e.code === 'Enter') return;
   if (/^(Arrow|Space|Slash|Enter)/.test(e.code)) e.preventDefault();
   if (e.repeat) return; down.add(e.code); for (const s of ['kb1', 'kb2']) if (e.code in BTN[s]) bump(kb[s], BTN[s][e.code]);
@@ -50,7 +55,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => down.delete(e.code)); addEventListener('blur', () => down.clear());
 // mouse, for the first player: left punches, right grabs or throws, the wheel button headbutts
 let lastTouch = -1e9; addEventListener('touchstart', () => { lastTouch = performance.now(); }, { passive: true, capture: true });
-const fighting = () => mode !== 'menu' && !!G && G.ph !== 'lobby' && G.ph !== 'over' && $('quit').hidden, onUi = e => !!e.target.closest?.('button,input,a,#pads');
+const fighting = () => mode !== 'menu' && !!G && G.ph !== 'lobby' && G.ph !== 'over' && $('quit').hidden, onUi = e => !!e.target.closest?.('button,input,a,#pads,#tray,#taunt');
 addEventListener('mousedown', e => { if (!fighting() || onUi(e) || performance.now() - lastTouch < 800) return; const k = [1, 3, 2][e.button]; if (k === undefined) return; e.preventDefault(); wake(); bump(kb.kb1, k); });
 addEventListener('contextmenu', e => { if (fighting()) e.preventDefault(); });
 const axis = (n, p) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0);
@@ -125,8 +130,25 @@ function lobbyRoster() { // host view of who is in the room
 }
 function publish(now) {
   if (!net || now - sent < 32) return; sent = now;
-  if (isHost) { const s = G.s && G.ph !== 'lobby' ? G.s : null; net.send({ h: 1, n: cleanName($('name').value, locals[0].a), a: locals[0].a, g: { ph: G.ph, w: G.w, rd: G.rd, bots, tm: teams, tn: teamNames, ro: G.ro.map(r => [r.id, r.n, r.a, r.b ? 1 : 0, r.w, r.t ?? -1]), s } }); }
-  else { const i = readLocal(0), key = [Math.round(i.x * 100), Math.round(i.z * 100), ...i.c]; const k2 = key.join() + $('name').value + locals[0].a + locals[0].t; if (k2 !== publish.k) { publish.k = k2; net.send({ n: cleanName($('name').value, locals[0].a), a: locals[0].a, t: locals[0].t, i: key }); } }
+  if (isHost) { const s = G.s && G.ph !== 'lobby' ? G.s : null; net.send({ h: 1, n: cleanName($('name').value, locals[0].a), a: locals[0].a, g: { ph: G.ph, w: G.w, rd: G.rd, bots, tm: teams, tn: teamNames, ro: G.ro.map(r => [r.id, r.n, r.a, r.b ? 1 : 0, r.w, r.t ?? -1]), s, c: talk } }); }
+  else { const i = readLocal(0), key = [Math.round(i.x * 100), Math.round(i.z * 100), ...i.c]; const k2 = key.join() + $('name').value + locals[0].a + locals[0].t + '/' + outN; if (k2 !== publish.k) { publish.k = k2; net.send({ n: cleanName($('name').value, locals[0].a), a: locals[0].a, t: locals[0].t, i: key, c: outbox }); } }
+}
+// ---- talking: guests hand their words to the host, the host passes everyone's on ----
+const chat = new Chat({ view, sfx, typing: () => down.clear(), onSay(k, v) { if (mode === 'menu') return; if (net && !isHost) { outbox.push([++outN, k, v]); if (outbox.length > 3) outbox.shift(); } else pass(net ? net.me() : 'p0', cleanName($('name').value, locals[0].a), k, v); } });
+let outbox = [], outN = 0, talk = [], talkN = 0, seenN = -1, heard = new Map(), lobIds = [], beats = 0, gloat = 0, botBeat = [];
+function resetTalk() { outbox = []; outN = talkN = 0; talk = []; seenN = -1; heard = new Map(); lobIds = []; chat.reset(); }
+function pass(id, n, k, v) { talk.push([++talkN, id, n, k, v]); if (talk.length > 6) talk.shift(); hear(id, n, k, v); }
+function hear(id, n, k, v) { const i = G?.ro.findIndex(r => r.id === id) ?? -1, r = G?.ro[i]; chat.show({ id, n, a: r ? r.a : locals[0].a, c: r ? colorOf(r, i) : '', k, v }, !!net); }
+function relay(now) { // host: new words from each guest, a few at a time
+  for (const p of net.peers()) { if (p.sameTab || !Array.isArray(p.presence?.c)) continue; let h = heard.get(p.peer); if (!h) heard.set(p.peer, (h = { q: 0, tok: 4, at: now })); h.tok = Math.min(4, h.tok + (now - h.at) / 900); h.at = now;
+    for (const m of p.presence.c.slice(-3)) { if (!Array.isArray(m) || !Number.isInteger(m[0]) || m[0] <= h.q) continue; h.q = m[0]; const s = validSay(m[1], m[2]); if (!s || h.tok < 1) continue; h.tok--; const r = G.ro.find(q => q.id === p.peer); pass(p.peer, r ? r.n : cleanName(p.presence.n, validLook(p.presence.a)), s[0], s[1]); } }
+}
+function hearHost(c) { // guest: anything newer than what was already here on arrival
+  if (!Array.isArray(c)) return; const l = c.slice(-6).filter(m => Array.isArray(m) && m.length === 5 && Number.isInteger(m[0])); if (seenN < 0) { seenN = l.reduce((a, m) => Math.max(a, m[0]), 0); return; }
+  for (const m of l) { if (m[0] <= seenN) continue; seenN = m[0]; const s = validSay(m[3], m[4]); if (s) hear(String(m[1]), tidy(m[2], 16) || 'เพื่อน', s[0], s[1]); }
+}
+function botTalk(now) { // bots gloat now and then too
+  const k = G.s.k; if (G.ph !== 'play') { botBeat = []; return; } G.ro.forEach((r, i) => { const was = botBeat[i] ?? 0; botBeat[i] = k[i]; if (!r.b || k[i] <= was || now < gloat || Math.random() > 0.4) return; gloat = now + 3500; setTimeout(() => { if (G?.ro.includes(r) && G.ph !== 'lobby') pass(r.id, r.n, 1, Math.floor(Math.random() * 4)); }, 600); });
 }
 const nums = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite);
 function readHost(dt) { // everything from the host is checked before use
@@ -134,8 +156,8 @@ function readHost(dt) { // everything from the host is checked before use
   if (!h) { guestWait += dt; if (guestWait > (hostPeer ? 5 : 7)) leave(hostPeer ? 'หัวห้องออกไปแล้ว ห้องนี้ปิดแล้ว' : 'ไม่พบห้องรหัสนี้ เช็กรหัสกับเพื่อนอีกที'); return; }
   hostPeer = h.peer; guestWait = 0; const g = h.presence.g; if (!g || !Array.isArray(g.ro)) return;
   const ro = g.ro.slice(0, MAX).filter(Array.isArray).map(r => { const a = validLook(r[2]); return { id: String(r[0]), n: cleanName(r[1], a, 16), a, b: r[3] ? 1 : 0, w: int(r[4], 0, 9, 0), t: int(r[5], 0, 1, -1) }; });
-  let s = g.s; const ok = s && int(s.m, 0, MAPS.length - 1, -1) >= 0 && Number.isFinite(s.t) && Number.isFinite(s.pre) && typeof s.tl === 'string' && s.tl.length === buildTiles(s.m).length && Array.isArray(s.p) && s.p.length === ro.length && s.p.every(p => nums(p, 11)) && Array.isArray(s.i) && s.i.length < 9 && s.i.every(p => nums(p, 7) && p[5] < MAX) && Array.isArray(s.e) && s.e.length < 20 && s.e.every(p => nums(p, 5)) && (s.x === undefined || nums(s.x, 2));
-  G = { ph: ok && ['play', 'end', 'over'].includes(g.ph) ? g.ph : 'lobby', ro, w: int(g.w, -1, ro.length - 1, -1), rd: int(g.rd, 0, 99, 0), bots: int(g.bots, 0, 5, 0), tm: [2, 3].includes(g.tm) ? g.tm : 0, tn: [0, 1].map(k => tidy(Array.isArray(g.tn) ? g.tn[k] : '')), s: ok ? s : null, stale: Date.now() - h.updatedAt > 2500 };
+  let s = g.s; const ok = s && int(s.m, 0, MAPS.length - 1, -1) >= 0 && Number.isFinite(s.t) && Number.isFinite(s.pre) && typeof s.tl === 'string' && s.tl.length === buildTiles(s.m).length && Array.isArray(s.p) && s.p.length === ro.length && s.p.every(p => nums(p, 11)) && Array.isArray(s.i) && s.i.length < 9 && s.i.every(p => nums(p, 7) && p[5] < MAX) && Array.isArray(s.e) && s.e.length < 20 && s.e.every(p => nums(p, 5)) && (s.k === undefined || nums(s.k, ro.length)) && (s.x === undefined || nums(s.x, 2));
+  G = { ph: ok && ['play', 'end', 'over'].includes(g.ph) ? g.ph : 'lobby', ro, w: int(g.w, -1, ro.length - 1, -1), rd: int(g.rd, 0, 99, 0), bots: int(g.bots, 0, 5, 0), tm: [2, 3].includes(g.tm) ? g.tm : 0, tn: [0, 1].map(k => tidy(Array.isArray(g.tn) ? g.tn[k] : '')), s: ok ? s : null, stale: Date.now() - h.updatedAt > 2500 }; hearHost(g.c);
 }
 
 const newCode = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join('');
@@ -145,9 +167,9 @@ async function online(create) {
   if (!/^[A-Z]{4}$/.test(code)) { note('รหัสห้องเป็นตัวอักษรอังกฤษ 4 ตัว เช่น KXPM'); return; }
   busy = true; note(create ? 'กำลังเปิดห้อง…' : 'กำลังเข้าห้อง…'); const lost = () => leave(create ? 'หลุดจากห้อง ลองเข้าใหม่อีกครั้ง' : 'หัวห้องออกไปแล้ว หรือเน็ตหลุด ลองเข้าใหม่อีกครั้ง');
   for (let go = 0; ; go++) { try { net = await joinRoom(code, lost, create); break; } catch (e) { if (create && e.code === 'taken' && go < 4) { code = newCode(); continue; } busy = false; note(WHY[e.code] || (onClaude ? 'ออนไลน์ใช้ได้เมื่อเปิดหน้านี้บน claude.ai แบบล็อกอิน และเจ้าของเชิญคุณเข้ามาแล้ว ระหว่างนี้เล่นเครื่องเดียวกันได้เลย' : 'เชื่อมต่อไม่สำเร็จ ลองกดอีกครั้ง')); return; } }
-  busy = false; note(''); isHost = create; hostPeer = null; guestWait = 0; publish.k = ''; locals.length = 1; sel = 0; mode = 'online'; stayAwake(); sim = null; G = { ph: 'lobby', ro: [], w: -1, rd: 0, s: null }; ui();
+  busy = false; note(''); resetTalk(); isHost = create; hostPeer = null; guestWait = 0; publish.k = ''; locals.length = 1; sel = 0; mode = 'online'; stayAwake(); sim = null; G = { ph: 'lobby', ro: [], w: -1, rd: 0, s: null }; ui();
 }
-function leave(msg) { if (net) net.leave(); net = null; isHost = false; mode = 'menu'; G = null; sim = null; hostPeer = null; view.snap = true; ui(); note(msg || ''); }
+function leave(msg) { resetTalk(); if (net) net.leave(); net = null; isHost = false; mode = 'menu'; G = null; sim = null; hostPeer = null; view.snap = true; ui(); note(msg || ''); }
 const note = t => { $('note').textContent = t; };
 
 // ---- interface ----
@@ -182,7 +204,7 @@ drawCast();
 SIDES.forEach((q, v) => { const b = el('button', 'seg'); b.type = 'button'; b.style.setProperty('--c', q.c); b.onclick = () => { wake(); sfx('click'); locals[sel].t = locals[sel].t === v ? -1 : v; ui(); }; $('sides').append(b);
   const f = $('tn' + v); f.value = teamNames[v]; f.style.setProperty('--c', q.c); f.oninput = () => { teamNames[v] = tidy(f.value); ui(); }; });
 function ui() {
-  const lob = mode === 'online' && G?.ph === 'lobby', menu = mode === 'menu'; if (!menu && !lob) making = null; const mk = !!making; show('maker', mk); show('mzoom', mk); show('castBox', !mk); show('panel', menu || lob); show('menuOnly', menu && !mk); show('menuTail', menu && !mk); show('lobbyOnly', lob && !mk); show('setup', !mk && (menu || (lob && isHost))); show('hud', !menu && !lob); show('pads', !menu && !lob && (coarse || touchSeen)); document.body.classList.toggle('ingame', !menu && !lob);
+  const lob = mode === 'online' && G?.ph === 'lobby', menu = mode === 'menu'; if (!menu && !lob) making = null; const mk = !!making; show('maker', mk); show('mzoom', mk); show('castBox', !mk); show('panel', menu || lob); show('menuOnly', menu && !mk); show('menuTail', menu && !mk); show('lobbyOnly', lob && !mk); show('setup', !mk && (menu || (lob && isHost))); show('hud', !menu && !lob); show('pads', !menu && !lob && (coarse || touchSeen)); document.body.classList.toggle('ingame', !menu && !lob); show('talk', !menu && !mk); if (menu || mk) { chat.open(false); chat.taunt(false); } show('sayf', !!net); chat.me = net ? net.me() : 'p0'; chat.look = locals[0].a;
   [...$('cast').children].forEach(b => { if (b.dataset.a) b.setAttribute('aria-pressed', String(locals[sel].a) === b.dataset.a); }); [...$('maps').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === mapPick)); $('who').textContent = nameOf(locals[sel].a); show('edit', customs.some(m => m.c === locals[sel].a));
   const people = menu ? locals.length : G?.ro.filter(r => !r.b).length || 1; if (teams === 2 && people > 4 && (menu || isHost)) teams = 3; [...$('modes').children].forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === teams); b.hidden = +b.dataset.v === 2 && people > 4; }); show('botrow', !teams); show('modeBox', !mk && (menu || lob)); show('modes', menu || isHost); show('teamNote', teamMode() > 0);
   show('sideBox', !mk && teamMode() > 0); $('sideOf').textContent = locals.length > 1 ? `ทีมของ P${sel + 1}` : 'ทีมของคุณ'; [...$('sides').children].forEach((b, k) => { b.setAttribute('aria-pressed', locals[sel].t === k); b.textContent = sideName(k); }); show('tnames', menu || isHost);
@@ -192,7 +214,7 @@ function ui() {
 addEventListener('touchstart', () => { if (!touchSeen) { touchSeen = true; ui(); } }, { passive: true });
 $('minus').onclick = () => { bots = Math.max(0, bots - 1); sfx('click'); ui(); }; $('plus').onclick = () => { bots = Math.min(5, bots + 1); sfx('click'); ui(); };
 $('add2').onclick = () => { wake(); addLocal('kb2'); }; $('name').oninput = keep; $('name').placeholder = 'ชื่อของคุณ';
-$('play').onclick = () => { wake(); fullscreen(); mode = 'local'; stayAwake(); view.snap = true; startMatch(lineUp(locals.map((l, i) => ({ id: 'p' + i, l: i, want: l.t, n: i ? `P${i + 1} ${nameOf(l.a)}` : cleanName($('name').value, l.a), a: l.a, b: 0, w: 0 })))); $('play').blur(); ui(); };
+$('play').onclick = () => { wake(); fullscreen(); resetTalk(); mode = 'local'; stayAwake(); view.snap = true; startMatch(lineUp(locals.map((l, i) => ({ id: 'p' + i, l: i, want: l.t, n: i ? `P${i + 1} ${nameOf(l.a)}` : cleanName($('name').value, l.a), a: l.a, b: 0, w: 0 })))); $('play').blur(); ui(); };
 $('host').onclick = () => { fullscreen(); online(true); }; $('joinf').onsubmit = e => { e.preventDefault(); $('code').blur(); fullscreen(); online(false); }; $('go').onclick = () => { fullscreen(); view.snap = true; startMatch(lineUp(lobbyRoster())); $('go').blur(); ui(); }; $('back').onclick = () => leave();
 const COPY = onClaude ? 'คัดลอกรหัส' : 'คัดลอกลิงก์ชวนเพื่อน'; $('copy').textContent = COPY; if (!onClaude) document.querySelector('claude-share')?.remove();
 $('copy').onclick = () => { navigator.clipboard?.writeText(onClaude ? net?.code || '' : `${location.origin}${location.pathname}#${net?.code || ''}`).then(() => { $('copy').textContent = 'คัดลอกแล้ว'; setTimeout(() => { $('copy').textContent = COPY; }, 1500); }).catch(() => {}); };
@@ -200,7 +222,7 @@ $('snd').onclick = () => { wake(); sound = !sound; setSound(sound); ui(); }; set
 function askQuit(v) { show('quit', v); if (v) $('stay').focus(); } $('exit').onclick = () => askQuit(true); $('stay').onclick = () => askQuit(false); $('leave').onclick = () => { askQuit(false); leave(); };
 $('again').onclick = () => { if (net) { G = { ph: 'lobby', ro: [], w: -1, rd: 0, s: null }; sim = null; } else { G.ro.forEach(r => { r.w = 0; }); startMatch(G.ro); } $('again').blur(); ui(); }; $('home').onclick = () => leave();
 
-const grabBtn = document.querySelector('#acts [data-k="2"]'), hitBtn = document.querySelector('#acts [data-k="1"]'); let hudKey = '', cards = [], tags = [], lastPh = '', lastPre = 0, rosterKey = '';
+const grabBtn = document.querySelector('#acts [data-k="2"]'), hitBtn = document.querySelector('#acts [data-k="1"]'); let hudKey = '', cards = [], tags = [], lastPh = '', lastPre = 0, rosterKey = '', prep = 0;
 function hud() {
   const s = G.s, key = G.ro.map(r => r.id + r.n + r.a + r.b).join('|');
   if (key !== hudKey) { hudKey = key; const box = $('cards'); box.replaceChildren(); $('tags').replaceChildren(); tags = []; cards = G.ro.map((r, i) => { const c = el('div', 'card'); c.style.setProperty('--c', colorOf(r, i)); const im = el('img'); im.src = thumb(r.a); im.alt = ''; const d = el('div', 'inf'); const bar = el('i'), hp = el('div', 'hp'); hp.append(bar); const st = el('div', 'st'); for (let k = 0; k < GOAL; k++) st.append(el('b')); d.append(el('span', '', r.n), hp, st); c.append(im, d); box.append(c); const t = el('div', 'nt', r.n); t.style.setProperty('--c', colorOf(r, i)); if (r.t >= 0) t.classList.add('tm'); $('tags').append(t); tags.push(t); return { c, bar, st, hp: -1 }; }); }
@@ -212,7 +234,10 @@ function hud() {
   if (G.ph === 'end' && G.w >= 0) { big = `${vs ? sideName(G.ro[G.w].t) : G.ro[G.w].n} ชนะยกนี้`; } if (G.stale) sub = 'รอสัญญาณจากหัวห้อง…';
   if ($('big').textContent !== big) { $('big').textContent = big; $('big').classList.remove('pop'); void $('big').offsetWidth; $('big').classList.add('pop'); $('big').classList.toggle('long', big.length > 4); } if ($('sub').textContent !== sub) $('sub').textContent = sub;
   if (G.ph !== lastPh) { if (G.ph === 'end') sfx('win'); if (G.ph === 'over') { $('champ').textContent = vs ? `${sideName(G.ro[G.w]?.t)} คือทีมดีเด่น!` : `${G.ro[G.w]?.n || ''} คือพนักงานดีเด่น!`; const me = !net || isHost; show('again', me); $('again').textContent = net ? 'กลับไปที่ห้อง' : 'เล่นอีกครั้ง'; $('overNote').textContent = `ทั้งออฟฟิศระบายความเครียดไป ${stress} หมัด` + (me ? '' : ' · รอหัวห้องเริ่มเกมใหม่'); sfx('win'); } lastPh = G.ph; } show('over', G.ph === 'over'); show('pads', G.ph !== 'over' && (coarse || touchSeen)); const lift = mine >= 0 && s.p[mine] && s.p[mine][7] & F.carry ? 'ผลัก' : mine >= 0 && s.p[mine] && s.p[mine][7] & F.item ? 'ขว้าง' : 'กอด'; if (grabBtn.textContent !== lift) grabBtn.textContent = lift; const hitW = mine >= 0 && s.i.some(d => d[0] === 4 && d[5] === mine) ? 'พ่น' : 'ต่อย'; if (hitBtn.textContent !== hitW) hitBtn.textContent = hitW;
-  { const q = mine >= 0 && G.ph === 'play' && s.p[mine], on = !!q && !!(q[7] & F.held) && !(q[7] & F.ko) && !!(q[7] & F.alive); show('free', on); if (on) $('freeBar').style.width = q[10] + '%'; }
+  { const q = mine >= 0 && G.ph === 'play' && s.p[mine], on = !!q && !!(q[7] & F.held) && !(q[7] & F.ko) && !!(q[7] & F.alive); show('free', on); if (on) chat.taunt(false); if (on) $('freeBar').style.width = q[10] + '%'; }
+  { const k = s.k?.[mine] ?? 0; if (k < beats || G.ph !== 'play') beats = k; if (k > beats) { beats = k; if ($('tray').hidden && $('free').hidden) chat.taunt(true, G.ro[(k % 10) - 1]?.n); } if (G.ph === 'over') chat.taunt(false); }
+  chat.place((id, o) => { const i = G.ro.findIndex(r => r.id === id); if (i < 0) return false; if (view.label(i, o)) { o[1] -= G.ph === 'over' ? 0 : 24; return true; } const b = cards[i]?.c.getBoundingClientRect(); if (!b) return false; o[0] = b.left + b.width / 2; o[1] = b.bottom + 6; o[2] = 1; return true; });
+  if (s.pre > 0 && (prep = (prep + 1) % 14) === 0) { const r = G.ro.find(q => !chat.has(q.a)); if (r) chat.sheet(r.a); } // stickers are drawn during the countdown
   show('keys', !coarse && !touchSeen && G.rd === 1 && (s.pre > 0 || s.t < 9000) && G.ph === 'play'); show('keys2', locals.length > 1 && locals.some(l => l.src === 'kb2'));
 }
 function lobbyUi() {
@@ -233,10 +258,11 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; pollPads(); { const f = mode !== 'menu' && G && G.ph !== 'lobby' && G.s; scene(f && G.ph !== 'over' ? 'chase' : 'quirky', !!f && G.s.m !== 1); }
   if (net) { const was = G?.ph; if (isHost) { if (G.ph !== 'lobby') hostTick(dt); } else readHost(dt); if (net) publish(now); if (net && G && was !== G.ph && (was === 'lobby' || G.ph === 'lobby')) { rosterKey = ''; view.snap = true; ui(); } } else if (mode === 'local') hostTick(dt);
+  if (net && isHost) relay(now); if (G?.s?.k && (mode === 'local' || isHost)) botTalk(now);
   if (mode === 'menu' || !G || G.ph === 'lobby' || !G.s) {
-    if (mode === 'online' && G) lobbyUi(); let list = mode === 'online' && G?.ro.length ? G.ro.map(r => r.a) : locals.map(l => l.a); if (mode === 'online') { const i = G.ro.findIndex(r => r.id === net?.me()); if (i > 0) list.unshift(list.splice(i, 1)[0]); }
+    if (mode === 'online' && G) lobbyUi(); let list = mode === 'online' && G?.ro.length ? G.ro.map(r => r.a) : locals.map(l => l.a); if (mode === 'online') { const i = G.ro.findIndex(r => r.id === net?.me()); lobIds = G.ro.map(r => r.id); if (i > 0) { list.unshift(list.splice(i, 1)[0]); lobIds.unshift(lobIds.splice(i, 1)[0]); } }
     else for (let i = 0; list.length < 5; i++) { const a = customs[i]?.c ?? i % CAST.length; if (!list.includes(a)) list.push(a); }
-    if (making) list = [encode(making.v)]; curRound = -1; view.cast(list); view.frame(dt, menuSnap(list.length, making ? spin : undefined), 60, { menu: true, maker: !!making, close: zoom, wave: !making, noRing: true, happy: undefined }); return;
+    if (making) list = [encode(making.v)]; curRound = -1; view.cast(list); view.frame(dt, menuSnap(list.length, making ? spin : undefined), 60, { menu: true, maker: !!making, close: zoom, wave: !making, noRing: true, happy: undefined }); if (mode === 'online' && !making) chat.place((id, o) => { const i = lobIds.indexOf(id); return i >= 0 && !!view.label(i, o); }); return;
   }
   if (curRound !== G.rd) { curRound = G.rd; view.lastEv = 0; view.key = ''; view.snap = true; lastPre = 0; lastPh = ''; }
   view.hum = G.ro.flatMap((r, i) => (r.b ? [] : [i])); view.tint = G.ro.map(colorOf); view.cast(G.ro.map(r => r.a)); const photo = G.ph === 'over' && G.ro[G.w]?.t >= 0; if (photo && !view.photo) view.snap = true; view.photo = photo; view.frame(dt, photo ? teamPhoto(G.s, G.ro[G.w].t) : G.s, net && !isHost ? 17 : 60, G.ph === 'over' || (G.ph === 'end' && G.w >= 0 && G.s.pre > 0) ? { happy: G.w, photo, side: G.ro[G.w]?.t >= 0 ? G.ro.flatMap((r, i) => (r.t === G.ro[G.w].t && (G.ph === 'over' || G.s.p[i]?.[7] & F.alive) ? [i] : [])) : undefined } : {}); hud();
